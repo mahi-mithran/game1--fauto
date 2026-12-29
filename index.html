@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Filament Autoclave</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <h1>Filament Autoclave</h1>
+        <p class="subtitle">2D Browser Game &mdash; Pure HTML5, CSS &amp; Vanilla JavaScript</p>
+      </div>
+      <div class="header-actions">
+        <span id="status-badge" class="status-badge">STANDBY</span>
+        <button id="btn-start" type="button">Start Shift</button>
+        <button id="btn-pause" type="button" disabled>Pause</button>
+        <button id="btn-reset" type="button">Reset</button>
+      </div>
+    </header>
+
+    <main class="lab-stage" aria-label="Filament Autoclave playfield">
+      <canvas id="fx-canvas" width="1280" height="720" aria-hidden="true"></canvas>
+
+      <section class="panel placeholder-panel">
+        <h2>Vacuum Tube Autoclave Chamber</h2>
+        <p id="stage-message">Press <strong>Start Shift</strong> to initialize the 2D simulation loop.</p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">State</span>
+            <strong id="stat-state">IDLE</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Elapsed</span>
+            <strong id="stat-time">0.0s</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Frames</span>
+            <strong id="stat-frames">0</strong>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Zero external libraries or frameworks.</span>
+      <span id="footer-hint">HTML5 + CSS3 + Vanilla JS</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

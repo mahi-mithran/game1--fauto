@@ -1,0 +1,162 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #171717;
+  color: #f0f0f0;
+}
+
+.app-shell {
+  min-height: 100vh;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
+}
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #383838;
+  border-radius: 10px;
+  background: #222222;
+}
+
+.brand h1 {
+  font-size: 1.45rem;
+  letter-spacing: 0.04em;
+}
+
+.subtitle {
+  font-size: 0.82rem;
+  color: #b5b5b5;
+  margin-top: 2px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #333333;
+  color: #dcdcdc;
+}
+
+button {
+  cursor: pointer;
+  padding: 8px 14px;
+  border: 1px solid #555555;
+  border-radius: 6px;
+  background: #2f2f2f;
+  color: #f5f5f5;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+button:hover:not(:disabled) {
+  background: #3f3f3f;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lab-stage {
+  position: relative;
+  min-height: 460px;
+  border: 1px solid #383838;
+  border-radius: 12px;
+  background: #1d1d1d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.panel {
+  position: relative;
+  z-index: 1;
+}
+
+.placeholder-panel {
+  text-align: center;
+  padding: 28px 34px;
+  border: 1px solid #444444;
+  border-radius: 10px;
+  background: rgba(30, 30, 30, 0.9);
+  max-width: 520px;
+  width: calc(100% - 32px);
+}
+
+.placeholder-panel h2 {
+  font-size: 1.2rem;
+  margin-bottom: 10px;
+}
+
+.placeholder-panel p {
+  font-size: 0.92rem;
+  color: #cfcfcf;
+  margin-bottom: 20px;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.stat-box {
+  padding: 10px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #191919;
+}
+
+.stat-label {
+  display: block;
+  font-size: 0.72rem;
+  color: #9e9e9e;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.stat-box strong {
+  font-size: 1.05rem;
+}
+
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: #9e9e9e;
+  padding: 0 4px;
+}
