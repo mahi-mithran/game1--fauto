@@ -48,8 +48,10 @@ html,
 body {
   min-height: 100%;
   font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+  text-rendering: optimizeLegibility;
   color: var(--text-main);
   background-color: var(--bg-obsidian);
+  transition: background-color 0.4s ease;
   background-image:
     radial-gradient(circle at 50% 34%, rgba(255, 118, 28, 0.14) 0%, rgba(90, 38, 12, 0.1) 28%, transparent 62%),
     radial-gradient(circle at 12% 18%, rgba(164, 92, 40, 0.1) 0%, transparent 45%),
