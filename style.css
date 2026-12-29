@@ -1080,6 +1080,43 @@ kbd {
   transition: box-shadow 0.25s ease;
 }
 
+.chamber-window.sterilizing {
+  border-color: transparent;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.85),
+    0 0 34px rgba(255, 146, 48, 0.42),
+    inset 0 0 42px rgba(88, 201, 126, 0.2);
+}
+
+.chamber-window.sterilizing::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(130, 255, 175, 0.14) 45%,
+    rgba(255, 224, 150, 0.2) 50%,
+    rgba(130, 255, 175, 0.12) 55%,
+    transparent 100%
+  );
+  animation: sterile-sweep 2.1s infinite linear;
+}
+
+.chamber-window.sterilizing .tungsten-coil {
+  animation: tungsten-bloom 1.25s infinite alternate ease-in-out;
+}
+
+.tray-vessel.sterilizing {
+  border-color: rgba(255, 220, 140, 0.78);
+  box-shadow:
+    0 0 14px rgba(255, 165, 65, 0.45),
+    inset 0 0 12px rgba(88, 201, 126, 0.35);
+  animation: vessel-shimmer 1.4s infinite alternate ease-in-out;
+}
+
 /* Swirling interior steam veil */
 .chamber-steam-veil {
   position: absolute;
@@ -1545,7 +1582,15 @@ kbd {
     0 6px 16px rgba(0, 0, 0, 0.85),
     inset 0 2px 5px rgba(255, 212, 165, 0.35),
     inset 0 -3px 6px rgba(25, 8, 3, 0.85);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.22s ease;
+  will-change: transform;
+}
+
+.valve-wheel.turning {
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.9),
+    0 0 18px rgba(255, 152, 52, 0.65),
+    inset 0 2px 6px rgba(255, 224, 180, 0.55);
 }
 
 .valve-wheel:hover:not(:disabled) {
@@ -1774,6 +1819,27 @@ kbd {
 @keyframes fade-in {
   from { opacity: 0; transform: scale(0.985); }
   to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes tungsten-bloom {
+  0% {
+    filter: brightness(0.95);
+    box-shadow: 0 0 12px rgba(255, 128, 26, 0.55), 0 0 24px rgba(255, 86, 10, 0.3);
+  }
+  100% {
+    filter: brightness(1.38);
+    box-shadow: 0 0 26px rgba(255, 178, 72, 0.92), 0 0 46px rgba(255, 108, 22, 0.55);
+  }
+}
+
+@keyframes sterile-sweep {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(-100%); }
+}
+
+@keyframes vessel-shimmer {
+  0% { filter: brightness(0.96); transform: translateY(0); }
+  100% { filter: brightness(1.18); transform: translateY(-2px); }
 }
 
 /* ============================================================================

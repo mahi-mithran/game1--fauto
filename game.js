@@ -809,6 +809,13 @@
     }
     state.valves[name] = next;
     state.valveTargetPressure = computeValvePressure();
+    const wheelEl = document.getElementById("wheel-" + name);
+    if (wheelEl) {
+      wheelEl.classList.add("turning");
+      window.setTimeout(function () {
+        wheelEl.classList.remove("turning");
+      }, 260);
+    }
     playTone(delta > 0 ? 180 : 140, delta > 0 ? 230 : 110, 0.06, "square", 0.035);
     if (name === "bypass" && state.valves.bypass > 50) {
       const w = dom.labStage.clientWidth;
@@ -1453,10 +1460,16 @@
       "pressure-pill " +
       (state.pressureStatus === "SAFE" ? "safe" : state.pressureStatus === "TOO HIGH" ? "high" : "low");
 
-    // Chamber visual heat & progress
+    // Chamber visual heat, glowing tungsten, & sterilization animation
     const heatNorm = clamp((state.chamberPressure - 15) / 85, 0.08, 1);
     dom.chamberWindow.style.setProperty("--heat", heatNorm.toFixed(2));
     dom.chamberSteamVeil.style.opacity = (0.14 + heatNorm * 0.42).toFixed(2);
+    const activelySterilizing = state.mode === Mode.PLAYING && state.inBand && !state.readyToEject && !state.swappingTray;
+    dom.chamberWindow.classList.toggle("sterilizing", activelySterilizing);
+    const vesselEls = dom.trayItems.children;
+    for (let i = 0; i < vesselEls.length; i++) {
+      vesselEls[i].classList.toggle("sterilizing", activelySterilizing);
+    }
     dom.readoutSterile.textContent = Math.round(state.sterileProgress) + "%";
     dom.barSterile.style.width = clamp(state.sterileProgress, 0, 100) + "%";
 
