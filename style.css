@@ -2172,6 +2172,29 @@ kbd {
   box-shadow: 0 0 18px rgba(88, 201, 126, 0.4), 0 8px 22px rgba(0, 0, 0, 0.85);
 }
 
+.save-reset-btn {
+  align-self: center;
+  margin-top: 2px;
+  font-size: 0.68rem;
+  padding: 5px 12px;
+  border-color: var(--bronze-dark);
+  color: var(--text-muted);
+  background: rgba(18, 11, 7, 0.85);
+}
+
+.save-reset-btn:hover:not(:disabled) {
+  border-color: var(--danger-red);
+  color: #ffb2a3;
+}
+
+button:focus-visible,
+.valve-wheel:focus-visible,
+.anode-unit:focus-visible {
+  outline: 2px solid var(--tungsten-core);
+  outline-offset: 2px;
+  box-shadow: 0 0 14px rgba(255, 178, 72, 0.55);
+}
+
 @media (max-width: 1080px) {
   .machine-deck {
     grid-template-columns: 1fr;
@@ -2179,6 +2202,10 @@ kbd {
 
   .valves-panel {
     grid-template-columns: 1fr;
+  }
+
+  .level-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .chamber-window {
