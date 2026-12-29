@@ -235,6 +235,7 @@
     hudTime: document.getElementById("hud-time"),
     hudStreak: document.getElementById("hud-streak"),
 
+    btnHelp: document.getElementById("btn-help"),
     btnHint: document.getElementById("btn-hint"),
     btnMenu: document.getElementById("btn-menu"),
     btnLevels: document.getElementById("btn-levels"),
@@ -819,6 +820,36 @@
         size: 1.8 + Math.random() * 2.2
       });
     }
+  }
+
+  /* === PER-LEVEL HELP ASSISTANT === */
+  function openLevelHelp() {
+    if (state.mode === Mode.PLAYING) {
+      state.mode = Mode.PAUSED;
+    }
+    const lvl = state.currentLevel || LEVELS[0];
+    const tray = state.currentTray;
+    const unlockedList = lvl.unlocked.map(function (v) { return v.toUpperCase(); }).join(", ");
+    const budgetText = lvl.moveBudget > 0 ? lvl.moveBudget + " moves (refund +" + lvl.refundAmount + " on Exact PSI)" : "Unlimited moves";
+    const helpTips = [
+      { label: "Unlocked Valves", value: unlockedList },
+      { label: "Safe Band", value: tray ? tray.minP + " – " + tray.maxP + " PSI" : "48 – 72 PSI" },
+      { label: "Exact Match Target", value: tray ? tray.exactP + " PSI" : "64 PSI" },
+      { label: "Move Budget", value: budgetText },
+      { label: "Anode Safety", value: lvl.anodeMode === "strict" ? "Keep ALL 3 intact" : "Cool with [1/2/3]", cls: lvl.anodeMode === "strict" ? "fail-highlight" : "" }
+    ];
+    showOverlay(
+      "LEVEL " + lvl.id + " HELP ASSISTANT",
+      lvl.title,
+      lvl.objective,
+      "Back to Level " + lvl.id,
+      false,
+      true,
+      "",
+      true
+    );
+    renderScoreBreakdown(helpTips);
+    updateUI();
   }
 
   /* === PER-LEVEL HINT REWARD SYSTEM === */
@@ -1807,6 +1838,9 @@
     }
 
     dom.btnMute.textContent = "Sound: " + (state.muted ? "OFF" : "ON");
+    if (dom.btnHelp) {
+      dom.btnHelp.addEventListener("click", openLevelHelp);
+    }
     if (dom.btnHint) {
       dom.btnHint.textContent = "Hint (" + state.hintsLeft + ")";
       dom.btnHint.disabled = state.mode !== Mode.PLAYING || state.hintsLeft <= 0;
@@ -1852,6 +1886,9 @@
     window.addEventListener("resize", resizeCanvas);
 
     dom.overlayAction.addEventListener("click", handleOverlayAction);
+    if (dom.btnHelp) {
+      dom.btnHelp.addEventListener("click", openLevelHelp);
+    }
     if (dom.btnHint) {
       dom.btnHint.addEventListener("click", useHint);
     }
@@ -1929,6 +1966,10 @@
         if (state.mode === Mode.PLAYING) ev.preventDefault();
       }
 
+      if (key === "?" || (ev.shiftKey && key === "/")) {
+        openLevelHelp();
+        return;
+      }
       if (key === "h") {
         useHint();
         return;
