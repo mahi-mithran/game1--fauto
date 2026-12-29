@@ -1844,8 +1844,28 @@
         togglePause();
         return;
       }
+      if (key === "m") {
+        state.muted = !state.muted;
+        showFeedback("Audio " + (state.muted ? "muted" : "enabled"), "");
+        updateUI();
+        return;
+      }
+      if (key === "l") {
+        openMainMenu("levels");
+        return;
+      }
+      if (key === "escape") {
+        if (dom.overlay.classList.contains("visible") && state.mode === Mode.PAUSED) {
+          hideOverlay();
+          state.mode = Mode.PLAYING;
+          updateUI();
+        } else {
+          openMainMenu("levels");
+        }
+        return;
+      }
       if (key === "r") {
-        startNewGame();
+        startShift(state.shift);
         return;
       }
 
