@@ -262,6 +262,7 @@
     barRupture: document.getElementById("bar-rupture"),
     readoutSurge: document.getElementById("readout-surge"),
     surgeBox: document.getElementById("surge-box"),
+    readoutPressureFormula: document.getElementById("readout-pressure-formula"),
 
     chamberStateTag: document.getElementById("chamber-state-tag"),
     pressureStatusPill: document.getElementById("pressure-status-pill"),
@@ -960,11 +961,45 @@
     updateUI();
   }
 
+  /* === LIVE VALVE-TO-PRESSURE CALCULATION SYSTEM === */
+  function calculatePressureFromValves(valves) {
+    const v = valves || state.valves;
+    const basePSI = 20;
+    const intakePSI = Math.round(v.intake * 0.8);
+    const chamberPSI = Math.round(v.chamber * 0.4);
+    const bypassPSI = Math.round(v.bypass * 0.6);
+    const surgePSI = state.surgeActive ? 14 + state.shift * 2 : 0;
+    const totalPSI = clamp(basePSI + intakePSI + chamberPSI - bypassPSI + surgePSI, 0, 120);
+    return {
+      basePSI: basePSI,
+      intakePSI: intakePSI,
+      chamberPSI: chamberPSI,
+      bypassPSI: bypassPSI,
+      surgePSI: surgePSI,
+      totalPSI: totalPSI,
+      status: classifyPressure(totalPSI, state.currentTray)
+    };
+  }
+
   function computeValvePressure() {
-    // Deterministic notch math: +8 PSI per 10% Intake, +4 PSI per 10% Chamber, -6 PSI per 10% Bleed
-    const raw = 20 + 0.8 * state.valves.intake + 0.4 * state.valves.chamber - 0.6 * state.valves.bypass;
-    const surgeDelta = state.surgeActive ? 14 + state.shift * 2 : 0;
-    return clamp(Math.round(raw + surgeDelta), 0, 120);
+    return calculatePressureFromValves(state.valves).totalPSI;
+  }
+
+  function formatPressureFormula(calc) {
+    const surgePart = calc.surgePSI > 0 ? " + " + calc.surgePSI : "";
+    return (
+      calc.basePSI +
+      " + " +
+      calc.intakePSI +
+      " + " +
+      calc.chamberPSI +
+      " − " +
+      calc.bypassPSI +
+      surgePart +
+      " = " +
+      calc.totalPSI +
+      " PSI"
+    );
   }
 
   function classifyPressure(pressure, tray) {
@@ -1584,10 +1619,14 @@
       dom.surgeBox.className = "surge-box";
     }
 
-    // Valve-derived pressure status badge & autoclave telemetry
-    state.valveTargetPressure = computeValvePressure();
+    // Valve-derived pressure status badge & live formula breakdown
+    const pressureCalc = calculatePressureFromValves(state.valves);
+    state.valveTargetPressure = pressureCalc.totalPSI;
     state.pressureStatus = classifyPressure(state.chamberPressure, state.currentTray);
-    dom.readoutValveP.textContent = state.valveTargetPressure + " PSI";
+    dom.readoutValveP.textContent = pressureCalc.totalPSI + " PSI";
+    if (dom.readoutPressureFormula) {
+      dom.readoutPressureFormula.textContent = formatPressureFormula(pressureCalc);
+    }
     dom.readoutSeal.textContent = state.traySealed ? "SEALED" : "UNSEALED";
     dom.readoutSeal.className = "seal-badge " + (state.traySealed ? "sealed" : "open");
     dom.chamberWindow.classList.toggle("unsealed", !state.traySealed);

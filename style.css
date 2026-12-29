@@ -848,6 +848,24 @@ kbd {
   animation: danger-pulse 0.55s infinite alternate;
 }
 
+.calc-box {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px dashed var(--bronze-mid);
+  background: rgba(12, 8, 5, 0.86);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.calc-box code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.72rem;
+  color: var(--tungsten-bright);
+  letter-spacing: 0.02em;
+}
+
 /* ============================================================================
    GLOWING AUTOCLAVE CHAMBER & TUNGSTEN ELEMENTS
    ============================================================================ */
