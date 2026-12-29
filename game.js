@@ -213,6 +213,10 @@
     chamberSteamVeil: document.getElementById("chamber-steam-veil"),
     alertBanner: document.getElementById("alert-banner"),
     alertText: document.getElementById("alert-text"),
+    tutorialStrip: document.getElementById("tutorial-strip"),
+    tutStep1: document.getElementById("tut-step-1"),
+    tutStep2: document.getElementById("tut-step-2"),
+    tutStep3: document.getElementById("tut-step-3"),
 
     hudShift: document.getElementById("hud-shift"),
     hudTray: document.getElementById("hud-tray"),
@@ -281,6 +285,11 @@
       document.getElementById("anode-fill-0"),
       document.getElementById("anode-fill-1"),
       document.getElementById("anode-fill-2")
+    ],
+    anodeStateEls: [
+      document.getElementById("anode-state-0"),
+      document.getElementById("anode-state-1"),
+      document.getElementById("anode-state-2")
     ],
 
     wheelIntake: document.getElementById("wheel-intake"),
@@ -1271,6 +1280,18 @@
     dom.alertText.textContent = state.alertText;
     dom.alertBanner.className = "alert-banner" + (state.alertLevel ? " " + state.alertLevel : "");
 
+    // Level 1 live interactive tutorial checklist
+    const showTut = state.mode === Mode.PLAYING && state.shift === 1;
+    dom.tutorialStrip.hidden = !showTut;
+    if (showTut) {
+      const s1Done = state.valves.intake > 20;
+      const s2Done = state.inBand || state.sterileProgress > 15 || state.readyToEject;
+      const s3Done = state.swappingTray;
+      dom.tutStep1.className = "tut-step" + (s1Done ? " done" : " active");
+      dom.tutStep2.className = "tut-step" + (s2Done ? " done" : s1Done ? " active" : "");
+      dom.tutStep3.className = "tut-step" + (s3Done ? " done" : s2Done ? " active" : "");
+    }
+
     // Dial gauges (-125deg..+125deg across 0..120 PSI)
     const pAngle = -125 + (state.chamberPressure / 120) * 250;
     const bAngle = -125 + (state.boilerPressure / 120) * 250;
@@ -1386,8 +1407,24 @@
       el.classList.toggle("hot", !a.cracked && a.heat >= 70);
       el.classList.toggle("cooling", a.coolFlash > 0);
       el.style.setProperty("--heat", (a.heat / 100).toFixed(2));
-      dom.anodeTempEls[i].textContent = a.cracked ? "BRK" : Math.round(a.heat) + "%";
+      const tempC = Math.round(40 + a.heat * 1.8);
+      dom.anodeTempEls[i].textContent = a.cracked ? "BRK" : tempC + "°C";
       dom.anodeFillEls[i].style.width = (a.cracked ? 100 : Math.round(a.heat)) + "%";
+      if (dom.anodeStateEls[i]) {
+        if (a.cracked) {
+          dom.anodeStateEls[i].textContent = "OVERHEATED";
+          dom.anodeStateEls[i].className = "anode-state-text unsafe";
+        } else if (tempC >= 175) {
+          dom.anodeStateEls[i].textContent = "UNSAFE";
+          dom.anodeStateEls[i].className = "anode-state-text unsafe";
+        } else if (tempC >= 135) {
+          dom.anodeStateEls[i].textContent = "WARM";
+          dom.anodeStateEls[i].className = "anode-state-text warm";
+        } else {
+          dom.anodeStateEls[i].textContent = "SAFE";
+          dom.anodeStateEls[i].className = "anode-state-text";
+        }
+      }
       el.disabled = a.cracked || state.mode !== Mode.PLAYING;
     }
     dom.anodesIntactTag.textContent = intact + " / 3";

@@ -77,6 +77,13 @@
         <span id="alert-text">BOILER STANDBY</span>
       </div>
 
+      <!-- Level 1 Interactive Tutorial Bar -->
+      <div id="tutorial-strip" class="tutorial-strip" hidden aria-live="polite">
+        <span class="tut-step" id="tut-step-1">1. Open Boiler Intake <kbd>Q</kbd></span>
+        <span class="tut-step" id="tut-step-2">2. Reach SAFE Band (48&ndash;72 PSI)</span>
+        <span class="tut-step" id="tut-step-3">3. Sterilize &amp; Seal Tray <kbd>Enter</kbd></span>
+      </div>
+
       <!-- Main Three-Column Machine Deck -->
       <div class="machine-deck">
         <!-- LEFT COLUMN: Pressure Gauges & Boiler Telemetry -->
@@ -253,9 +260,10 @@
               </div>
               <div class="anode-socket">
                 <span class="anode-name">AN-1</span>
-                <strong class="anode-temp" id="anode-temp-0">18%</strong>
+                <strong class="anode-temp" id="anode-temp-0">68&deg;C</strong>
               </div>
               <div class="anode-heat-bar"><div id="anode-fill-0" class="anode-heat-fill"></div></div>
+              <span class="anode-state-text" id="anode-state-0">SAFE</span>
               <span class="anode-cool-label">COOL [1]</span>
             </button>
 
@@ -268,9 +276,10 @@
               </div>
               <div class="anode-socket">
                 <span class="anode-name">AN-2</span>
-                <strong class="anode-temp" id="anode-temp-1">18%</strong>
+                <strong class="anode-temp" id="anode-temp-1">68&deg;C</strong>
               </div>
               <div class="anode-heat-bar"><div id="anode-fill-1" class="anode-heat-fill"></div></div>
+              <span class="anode-state-text" id="anode-state-1">SAFE</span>
               <span class="anode-cool-label">COOL [2]</span>
             </button>
 
@@ -283,9 +292,10 @@
               </div>
               <div class="anode-socket">
                 <span class="anode-name">AN-3</span>
-                <strong class="anode-temp" id="anode-temp-2">18%</strong>
+                <strong class="anode-temp" id="anode-temp-2">68&deg;C</strong>
               </div>
               <div class="anode-heat-bar"><div id="anode-fill-2" class="anode-heat-fill"></div></div>
+              <span class="anode-state-text" id="anode-state-2">SAFE</span>
               <span class="anode-cool-label">COOL [3]</span>
             </button>
           </div>

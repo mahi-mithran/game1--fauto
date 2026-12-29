@@ -1422,6 +1422,59 @@ kbd {
   transition: width 0.08s linear;
 }
 
+.tutorial-strip {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tutorial-strip[hidden] {
+  display: none;
+}
+
+.tut-step {
+  text-align: center;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--bronze-dark);
+  background: rgba(18, 12, 8, 0.9);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tut-step.done {
+  border-color: var(--safe-green);
+  background: rgba(18, 48, 28, 0.85);
+  color: #a9f7c4;
+  box-shadow: 0 0 10px rgba(88, 201, 126, 0.28);
+}
+
+.tut-step.active {
+  border-color: var(--tungsten-bright);
+  color: var(--tungsten-core);
+  box-shadow: 0 0 12px rgba(255, 138, 36, 0.3);
+}
+
+.anode-state-text {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #9df0ba;
+}
+
+.anode-state-text.warm {
+  color: #ffd57e;
+}
+
+.anode-state-text.unsafe {
+  color: #ff9c8a;
+}
+
 .anode-cool-label {
   font-size: 0.64rem;
   letter-spacing: 0.09em;
