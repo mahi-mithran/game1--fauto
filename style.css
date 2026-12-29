@@ -6,74 +6,103 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #171717;
-  color: #f0f0f0;
+  background: #1c1c1c;
+  color: #efefef;
 }
 
 .app-shell {
   min-height: 100vh;
-  max-width: 1200px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 12px;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  gap: 14px;
+  gap: 10px;
 }
 
-.app-header {
+.top-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid #383838;
+  padding: 10px 16px;
+  border: 1px solid #444;
   border-radius: 10px;
-  background: #222222;
+  background: #272727;
 }
 
-.brand h1 {
-  font-size: 1.45rem;
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #999;
+  background: #d97724;
+}
+
+.brand-block h1 {
+  font-size: 1.25rem;
   letter-spacing: 0.04em;
 }
 
-.subtitle {
-  font-size: 0.82rem;
-  color: #b5b5b5;
-  margin-top: 2px;
+.tagline {
+  font-size: 0.75rem;
+  color: #bcbcbc;
 }
 
-.header-actions {
+.hud-strip {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.status-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: #333333;
-  color: #dcdcdc;
+.hud-cell {
+  min-width: 70px;
+  padding: 4px 10px;
+  border: 1px solid #484848;
+  border-radius: 6px;
+  background: #1e1e1e;
+  text-align: center;
+}
+
+.hud-label {
+  display: block;
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a8a8a8;
+}
+
+.hud-cell strong {
+  font-size: 0.95rem;
+}
+
+.header-controls {
+  display: flex;
+  gap: 6px;
 }
 
 button {
   cursor: pointer;
-  padding: 8px 14px;
-  border: 1px solid #555555;
+  border: 1px solid #666;
   border-radius: 6px;
-  background: #2f2f2f;
-  color: #f5f5f5;
+  background: #363636;
+  color: #f4f4f4;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  padding: 7px 12px;
 }
 
 button:hover:not(:disabled) {
-  background: #3f3f3f;
+  background: #484848;
 }
 
 button:disabled {
@@ -81,15 +110,26 @@ button:disabled {
   cursor: not-allowed;
 }
 
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 0.7rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  border: 1px solid #666;
+  border-radius: 4px;
+  background: #1f1f1f;
+  color: #f2f2f2;
+}
+
 .lab-stage {
   position: relative;
-  min-height: 460px;
-  border: 1px solid #383838;
+  border: 1px solid #444;
   border-radius: 12px;
-  background: #1d1d1d;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #202020;
+  padding: 12px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 10px;
   overflow: hidden;
 }
 
@@ -99,64 +139,662 @@ button:disabled {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  z-index: 3;
 }
 
-.panel {
+.pipe-network {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.alert-banner {
   position: relative;
-  z-index: 1;
-}
-
-.placeholder-panel {
+  z-index: 2;
   text-align: center;
-  padding: 28px 34px;
-  border: 1px solid #444444;
-  border-radius: 10px;
-  background: rgba(30, 30, 30, 0.9);
-  max-width: 520px;
-  width: calc(100% - 32px);
+  padding: 6px 12px;
+  border: 1px solid #4d4d4d;
+  border-radius: 6px;
+  background: #292929;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.placeholder-panel h2 {
-  font-size: 1.2rem;
-  margin-bottom: 10px;
+.alert-banner.warn {
+  border-color: #d99b26;
+  color: #ffd166;
 }
 
-.placeholder-panel p {
-  font-size: 0.92rem;
-  color: #cfcfcf;
-  margin-bottom: 20px;
+.alert-banner.danger {
+  border-color: #d9534f;
+  color: #ff8a80;
 }
 
-.stats-row {
+.alert-banner.good {
+  border-color: #4caf50;
+  color: #9be7a0;
+}
+
+.machine-deck {
+  position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1.02fr 1.28fr 0.92fr;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.deck-panel {
+  border: 1px solid #4a4a4a;
+  border-radius: 10px;
+  background: rgba(38, 38, 38, 0.95);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.stat-box {
-  padding: 10px;
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
-  background: #191919;
+.panel-title {
+  font-size: 0.86rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d6d6d6;
 }
 
-.stat-label {
+.chamber-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.state-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #666;
+  background: #222;
+}
+
+.state-tag.in-band {
+  border-color: #4caf50;
+  color: #a5f3ab;
+}
+
+.state-tag.hot {
+  border-color: #e05a3a;
+  color: #ffaa96;
+}
+
+/* Gauges */
+.gauges-pair {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.gauge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dial-gauge {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  border-radius: 50%;
+  border: 5px solid #5c5c5c;
+  background: #171717;
+  overflow: hidden;
+}
+
+.dial-needle {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  width: 3px;
+  height: 46%;
+  background: #ff8c38;
+  transform-origin: bottom center;
+  transform: translateX(-50%) rotate(-120deg);
+  z-index: 3;
+}
+
+.dial-cap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #888;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+
+.dial-readout {
+  position: absolute;
+  inset: auto 0 12px 0;
+  text-align: center;
+  z-index: 2;
+}
+
+.dial-readout strong {
+  display: block;
+  font-size: 1.05rem;
+}
+
+.dial-readout span {
+  font-size: 0.62rem;
+  color: #a8a8a8;
+  letter-spacing: 0.08em;
+}
+
+.gauge-caption {
+  font-size: 0.72rem;
+  color: #c5c5c5;
+}
+
+/* Linear bars */
+.meter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meter-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+}
+
+.band-bar,
+.linear-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 6px;
+  border: 1px solid #555;
+  background: #181818;
+  overflow: hidden;
+}
+
+.band-target-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(76, 175, 80, 0.36);
+}
+
+.band-sweet-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(120, 230, 120, 0.6);
+}
+
+.band-danger-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 75%;
+  right: 0;
+  background: rgba(220, 70, 60, 0.42);
+}
+
+.band-marker {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 4px;
+  background: #fff;
+  transform: translateX(-50%);
+}
+
+.linear-fill {
+  height: 100%;
+  width: 0%;
+  background: #d9822b;
+}
+
+.temp-fill {
+  background: #e07b39;
+}
+
+.danger-fill {
+  background: #d94a38;
+}
+
+.sterile-fill {
+  background: #4cb87a;
+}
+
+.surge-box {
+  margin-top: auto;
+  padding: 8px 10px;
+  border: 1px solid #4d4d4d;
+  border-radius: 8px;
+  background: #1e1e1e;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Autoclave Chamber */
+.autoclave-machine {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chamber-window {
+  position: relative;
+  flex: 1;
+  min-height: 210px;
+  border: 4px solid #5a5a5a;
+  border-radius: 12px;
+  background: #141414;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.tungsten-rack {
+  position: absolute;
+  inset: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.tungsten-coil {
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(255, 130, 35, calc(0.2 + var(--heat, 0.3) * 0.8));
+}
+
+.tray-assembly {
+  position: relative;
+  z-index: 2;
+  width: 82%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.tray-assembly.swapping {
+  transform: translateX(65%) scale(0.92);
+  opacity: 0;
+}
+
+.tray-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(20, 20, 20, 0.85);
+  border: 1px solid #666;
+}
+
+.tray-items {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  min-height: 76px;
+}
+
+.tray-vessel {
+  width: 28px;
+  height: 56px;
+  border-radius: 10px 10px 4px 4px;
+  border: 2px solid #888;
+  background: rgba(220, 235, 240, 0.16);
+}
+
+.tray-vessel.tall {
+  height: 74px;
+  width: 24px;
+}
+
+.tray-plate {
+  width: 100%;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid #777;
+  background: #555;
+}
+
+.chamber-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.action-btn {
+  padding: 9px 10px;
+}
+
+.eject-btn.ready {
+  background: #2f7a49;
+  border-color: #69c987;
+}
+
+.purge-btn {
+  background: #6d3428;
+  border-color: #b5604b;
+}
+
+/* Glass Anodes */
+.panel-hint {
+  font-size: 0.72rem;
+  color: #b8b8b8;
+}
+
+.anode-rack {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
+.anode-unit {
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #232323;
+  border: 1px solid #525252;
+  border-radius: 10px;
+}
+
+.anode-unit.hot {
+  border-color: #e86b3a;
+}
+
+.anode-unit.cracked {
+  opacity: 0.55;
+  border-color: #772e2e;
+  cursor: not-allowed;
+}
+
+.anode-glass {
+  position: relative;
+  width: 44px;
+  height: 112px;
+  border-radius: 22px 22px 8px 8px;
+  border: 2px solid #8c8c8c;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.anode-filament {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  bottom: 14px;
+  width: 6px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: rgba(255, 130, 35, calc(0.25 + var(--heat, 0.15) * 0.75));
+}
+
+.anode-glow {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 100, 20, calc(var(--heat, 0.15) * 0.55));
+}
+
+.anode-crack {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.anode-unit.cracked .anode-crack {
+  opacity: 1;
+  background: linear-gradient(135deg, transparent 44%, #ffd3b0 46%, transparent 48%);
+}
+
+.anode-socket {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+}
+
+.anode-heat-bar {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: #141414;
+  overflow: hidden;
+  border: 1px solid #4d4d4d;
+}
+
+.anode-heat-fill {
+  height: 100%;
+  width: 18%;
+  background: #d9822b;
+}
+
+.anode-cool-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  color: #cfcfcf;
+}
+
+/* Valves Panel */
+.valves-panel {
+  flex-direction: row;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.valve-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #525252;
+  border-radius: 8px;
+  background: #232323;
+}
+
+.valve-title {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.valve-desc {
   display: block;
   font-size: 0.72rem;
-  color: #9e9e9e;
-  margin-bottom: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: #a8a8a8;
 }
 
-.stat-box strong {
-  font-size: 1.05rem;
+.valve-interact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 1rem;
+}
+
+.valve-wheel {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 6px solid #a05832;
+  background: transparent;
+  padding: 0;
+  transition: transform 0.2s ease;
+}
+
+.wheel-spoke {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 4px;
+  background: #a05832;
+  transform: translate(-50%, -50%);
+}
+
+.wheel-spoke.spoke-2 {
+  transform: translate(-50%, -50%) rotate(60deg);
+}
+
+.wheel-spoke.spoke-3 {
+  transform: translate(-50%, -50%) rotate(120deg);
+}
+
+.wheel-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #d09052;
+  transform: translate(-50%, -50%);
+}
+
+.valve-meta {
+  text-align: right;
+  min-width: 58px;
+}
+
+.valve-meta strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.key-hint {
+  font-size: 0.66rem;
+  color: #adadad;
+}
+
+/* Overlay */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(10, 10, 10, 0.78);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.overlay.visible {
+  display: flex;
+}
+
+.overlay-card {
+  max-width: 560px;
+  width: 100%;
+  border: 1px solid #666;
+  border-radius: 12px;
+  background: #242424;
+  padding: 24px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.overlay-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: #e29547;
+}
+
+.overlay-card h2 {
+  font-size: 1.7rem;
+}
+
+.overlay-card p {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #d6d6d6;
+}
+
+.overlay-tips {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #c2c2c2;
+}
+
+.overlay-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.overlay-stats > div {
+  padding: 8px;
+  border: 1px solid #4a4a4a;
+  border-radius: 8px;
+  background: #1a1a1a;
+}
+
+.overlay-stats span {
+  display: block;
+  font-size: 0.7rem;
+  color: #a8a8a8;
+}
+
+.primary-cta {
+  align-self: center;
+  padding: 10px 24px;
+  font-size: 0.95rem;
+  background: #b85b20;
+  border-color: #e5934f;
 }
 
 .app-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  font-size: 0.78rem;
-  color: #9e9e9e;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #a6a6a6;
   padding: 0 4px;
+}
+
+@media (max-width: 1024px) {
+  .machine-deck {
+    grid-template-columns: 1fr;
+  }
+
+  .valves-panel {
+    grid-template-columns: 1fr;
+  }
 }

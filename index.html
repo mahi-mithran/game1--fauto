@@ -8,45 +8,345 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <header class="app-header">
-      <div class="brand">
-        <h1>Filament Autoclave</h1>
-        <p class="subtitle">2D Browser Game &mdash; Pure HTML5, CSS &amp; Vanilla JavaScript</p>
+    <header class="top-bar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div>
+          <h1>Filament Autoclave</h1>
+          <p class="tagline">Vacuum Tube Sterilization &amp; Steam Pressure Control</p>
+        </div>
       </div>
-      <div class="header-actions">
-        <span id="status-badge" class="status-badge">STANDBY</span>
-        <button id="btn-start" type="button">Start Shift</button>
-        <button id="btn-pause" type="button" disabled>Pause</button>
-        <button id="btn-reset" type="button">Reset</button>
+
+      <div class="hud-strip" aria-live="polite">
+        <div class="hud-cell">
+          <span class="hud-label">Shift</span>
+          <strong id="hud-shift">1</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">Tray</span>
+          <strong id="hud-tray">0 / 3</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">Score</span>
+          <strong id="hud-score">0</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">Best</span>
+          <strong id="hud-best">0</strong>
+        </div>
+        <div class="hud-cell">
+          <span class="hud-label">Streak</span>
+          <strong id="hud-streak">x1</strong>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-mute" type="button" class="ctrl-btn" title="Toggle Audio">Sound: ON</button>
+        <button id="btn-pause" type="button" class="ctrl-btn" disabled>Pause</button>
+        <button id="btn-reset" type="button" class="ctrl-btn">Reset</button>
       </div>
     </header>
 
-    <main class="lab-stage" aria-label="Filament Autoclave playfield">
+    <main id="lab-stage" class="lab-stage">
+      <!-- Ambient Steam & Particle Canvas -->
       <canvas id="fx-canvas" width="1280" height="720" aria-hidden="true"></canvas>
 
-      <section class="panel placeholder-panel">
-        <h2>Vacuum Tube Autoclave Chamber</h2>
-        <p id="stage-message">Press <strong>Start Shift</strong> to initialize the 2D simulation loop.</p>
-        <div class="stats-row">
-          <div class="stat-box">
-            <span class="stat-label">State</span>
-            <strong id="stat-state">IDLE</strong>
+      <!-- Decorative Pipework Layer -->
+      <div class="pipe-network" aria-hidden="true">
+        <div class="pipe pipe-top-left"></div>
+        <div class="pipe pipe-top-right"></div>
+        <div class="pipe pipe-horiz-main"></div>
+        <div class="pipe pipe-horiz-bypass"></div>
+        <div class="pipe pipe-vert-intake"></div>
+        <div class="pipe pipe-vert-chamber"></div>
+        <div class="pipe pipe-vert-bypass"></div>
+        <div class="pipe pipe-anode-bus"></div>
+        <div class="steam-vent steam-vent-left"></div>
+        <div class="steam-vent steam-vent-right"></div>
+        <div class="steam-vent steam-vent-center"></div>
+      </div>
+
+      <!-- Alert Banner -->
+      <div id="alert-banner" class="alert-banner" role="alert" aria-live="assertive">
+        <span id="alert-text">BOILER STANDBY</span>
+      </div>
+
+      <!-- Main Three-Column Machine Deck -->
+      <div class="machine-deck">
+        <!-- LEFT COLUMN: Pressure Gauges & Boiler Telemetry -->
+        <section class="deck-panel telemetry-panel" aria-label="Pressure and thermal gauges">
+          <h2 class="panel-title">Manifold Gauges</h2>
+
+          <div class="gauges-pair">
+            <div class="gauge-card">
+              <div class="dial-gauge" id="gauge-pressure" role="meter" aria-label="Chamber pressure" aria-valuemin="0" aria-valuemax="120" aria-valuenow="20">
+                <div class="dial-safe-arc" id="dial-safe-arc"></div>
+                <div class="dial-danger-arc"></div>
+                <div class="dial-ticks"></div>
+                <div class="dial-needle" id="needle-pressure"></div>
+                <div class="dial-cap"></div>
+                <div class="dial-readout">
+                  <strong id="readout-pressure">20</strong>
+                  <span>PSI</span>
+                </div>
+              </div>
+              <span class="gauge-caption">Chamber Pressure</span>
+            </div>
+
+            <div class="gauge-card">
+              <div class="dial-gauge" id="gauge-boiler" role="meter" aria-label="Boiler line pressure" aria-valuemin="0" aria-valuemax="120" aria-valuenow="40">
+                <div class="dial-safe-arc boiler-arc"></div>
+                <div class="dial-danger-arc"></div>
+                <div class="dial-ticks"></div>
+                <div class="dial-needle" id="needle-boiler"></div>
+                <div class="dial-cap"></div>
+                <div class="dial-readout">
+                  <strong id="readout-boiler">40</strong>
+                  <span>LINE</span>
+                </div>
+              </div>
+              <span class="gauge-caption">Boiler Manifold</span>
+            </div>
           </div>
-          <div class="stat-box">
-            <span class="stat-label">Elapsed</span>
-            <strong id="stat-time">0.0s</strong>
+
+          <div class="meter-group">
+            <div class="meter-row">
+              <span>Target Band</span>
+              <strong id="readout-band">50 &ndash; 78 PSI</strong>
+            </div>
+            <div class="band-bar" aria-label="Target pressure band indicator">
+              <div id="band-target-zone" class="band-target-zone"></div>
+              <div id="band-sweet-zone" class="band-sweet-zone"></div>
+              <div id="band-danger-zone" class="band-danger-zone"></div>
+              <div id="band-marker" class="band-marker"></div>
+            </div>
           </div>
-          <div class="stat-box">
-            <span class="stat-label">Frames</span>
-            <strong id="stat-frames">0</strong>
+
+          <div class="meter-group">
+            <div class="meter-row">
+              <span>Core Temp</span>
+              <strong id="readout-temp">92&deg;C</strong>
+            </div>
+            <div class="linear-bar">
+              <div id="bar-temp" class="linear-fill temp-fill"></div>
+            </div>
+          </div>
+
+          <div class="meter-group">
+            <div class="meter-row">
+              <span>Overpressure Risk</span>
+              <strong id="readout-rupture">0%</strong>
+            </div>
+            <div class="linear-bar danger-track">
+              <div id="bar-rupture" class="linear-fill danger-fill"></div>
+            </div>
+          </div>
+
+          <div class="surge-box" id="surge-box">
+            <span class="hud-label">Boiler Status</span>
+            <strong id="readout-surge">Steady Head</strong>
+          </div>
+        </section>
+
+        <!-- CENTER COLUMN: Glowing Autoclave Chamber & Tray Sterilization -->
+        <section class="deck-panel chamber-panel" aria-label="Autoclave sterilization chamber">
+          <div class="chamber-header">
+            <h2 class="panel-title">Autoclave Chamber</h2>
+            <span id="chamber-state-tag" class="state-tag">IDLE</span>
+          </div>
+
+          <div id="autoclave-machine" class="autoclave-machine">
+            <div class="chamber-rivets" aria-hidden="true"></div>
+            <div class="chamber-window" id="chamber-window">
+              <div class="chamber-steam-veil" id="chamber-steam-veil"></div>
+              <div class="tungsten-rack" aria-hidden="true">
+                <div class="tungsten-coil coil-top"></div>
+                <div class="tungsten-coil coil-bottom"></div>
+              </div>
+
+              <div class="tray-assembly" id="tray-assembly">
+                <div class="tray-label" id="tray-name">Load Shift to Begin</div>
+                <div class="tray-items" id="tray-items" aria-hidden="true">
+                  <div class="tray-vessel"></div>
+                  <div class="tray-vessel tall"></div>
+                  <div class="tray-vessel"></div>
+                  <div class="tray-vessel tall"></div>
+                </div>
+                <div class="tray-plate"></div>
+              </div>
+
+              <div class="window-glass-sheen" aria-hidden="true"></div>
+            </div>
+
+            <div class="chamber-progress-wrap">
+              <div class="meter-row">
+                <span id="sterile-status-label">Sterilization Progress</span>
+                <strong id="readout-sterile">0%</strong>
+              </div>
+              <div class="linear-bar sterile-track">
+                <div id="bar-sterile" class="linear-fill sterile-fill"></div>
+              </div>
+            </div>
+
+            <div class="chamber-actions">
+              <button id="btn-eject" type="button" class="action-btn eject-btn" disabled>
+                Seal &amp; Eject Tray [Enter]
+              </button>
+              <button id="btn-purge" type="button" class="action-btn purge-btn" disabled>
+                Emergency Purge [Space]
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: Glass Anode Tubes -->
+        <section class="deck-panel anodes-panel" aria-label="Glass anode vacuum tubes">
+          <div class="chamber-header">
+            <h2 class="panel-title">Glass Anodes</h2>
+            <span id="anodes-intact-tag" class="state-tag">3 / 3</span>
+          </div>
+          <p class="panel-hint">Click a tube or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to pulse its cooling jacket.</p>
+
+          <div class="anode-rack">
+            <button type="button" class="anode-unit" data-anode="0" id="anode-0" aria-label="Cool anode tube 1">
+              <div class="anode-glass">
+                <div class="anode-filament"></div>
+                <div class="anode-glow"></div>
+                <div class="anode-crack"></div>
+                <div class="anode-glint"></div>
+              </div>
+              <div class="anode-socket">
+                <span class="anode-name">AN-1</span>
+                <strong class="anode-temp" id="anode-temp-0">18%</strong>
+              </div>
+              <div class="anode-heat-bar"><div id="anode-fill-0" class="anode-heat-fill"></div></div>
+              <span class="anode-cool-label">COOL [1]</span>
+            </button>
+
+            <button type="button" class="anode-unit" data-anode="1" id="anode-1" aria-label="Cool anode tube 2">
+              <div class="anode-glass">
+                <div class="anode-filament"></div>
+                <div class="anode-glow"></div>
+                <div class="anode-crack"></div>
+                <div class="anode-glint"></div>
+              </div>
+              <div class="anode-socket">
+                <span class="anode-name">AN-2</span>
+                <strong class="anode-temp" id="anode-temp-1">18%</strong>
+              </div>
+              <div class="anode-heat-bar"><div id="anode-fill-1" class="anode-heat-fill"></div></div>
+              <span class="anode-cool-label">COOL [2]</span>
+            </button>
+
+            <button type="button" class="anode-unit" data-anode="2" id="anode-2" aria-label="Cool anode tube 3">
+              <div class="anode-glass">
+                <div class="anode-filament"></div>
+                <div class="anode-glow"></div>
+                <div class="anode-crack"></div>
+                <div class="anode-glint"></div>
+              </div>
+              <div class="anode-socket">
+                <span class="anode-name">AN-3</span>
+                <strong class="anode-temp" id="anode-temp-2">18%</strong>
+              </div>
+              <div class="anode-heat-bar"><div id="anode-fill-2" class="anode-heat-fill"></div></div>
+              <span class="anode-cool-label">COOL [3]</span>
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom Steam Valve Manifold -->
+      <section class="deck-panel valves-panel" aria-label="Steam control valves">
+        <div class="valve-control" data-valve="intake">
+          <div class="valve-info">
+            <span class="valve-title">Boiler Intake</span>
+            <span class="valve-desc">Feeds boiler steam</span>
+          </div>
+          <div class="valve-interact">
+            <button type="button" class="step-btn" data-valve="intake" data-delta="-15" aria-label="Decrease Boiler Intake">&minus;</button>
+            <button type="button" class="valve-wheel" id="wheel-intake" data-valve="intake" title="Click to open +15%, Shift-click to close">
+              <span class="wheel-spoke"></span>
+              <span class="wheel-spoke spoke-2"></span>
+              <span class="wheel-spoke spoke-3"></span>
+              <span class="wheel-hub"></span>
+            </button>
+            <button type="button" class="step-btn" data-valve="intake" data-delta="15" aria-label="Increase Boiler Intake">+</button>
+          </div>
+          <div class="valve-meta">
+            <strong id="val-intake">40%</strong>
+            <span class="key-hint"><kbd>Q</kbd> / <kbd>A</kbd></span>
+          </div>
+        </div>
+
+        <div class="valve-control" data-valve="chamber">
+          <div class="valve-info">
+            <span class="valve-title">Chamber Gate</span>
+            <span class="valve-desc">Routes to autoclave</span>
+          </div>
+          <div class="valve-interact">
+            <button type="button" class="step-btn" data-valve="chamber" data-delta="-15" aria-label="Decrease Chamber Gate">&minus;</button>
+            <button type="button" class="valve-wheel" id="wheel-chamber" data-valve="chamber" title="Click to open +15%, Shift-click to close">
+              <span class="wheel-spoke"></span>
+              <span class="wheel-spoke spoke-2"></span>
+              <span class="wheel-spoke spoke-3"></span>
+              <span class="wheel-hub"></span>
+            </button>
+            <button type="button" class="step-btn" data-valve="chamber" data-delta="15" aria-label="Increase Chamber Gate">+</button>
+          </div>
+          <div class="valve-meta">
+            <strong id="val-chamber">35%</strong>
+            <span class="key-hint"><kbd>W</kbd> / <kbd>S</kbd></span>
+          </div>
+        </div>
+
+        <div class="valve-control" data-valve="bypass">
+          <div class="valve-info">
+            <span class="valve-title">Condenser Bleed</span>
+            <span class="valve-desc">Vents &amp; cools anodes</span>
+          </div>
+          <div class="valve-interact">
+            <button type="button" class="step-btn" data-valve="bypass" data-delta="-15" aria-label="Decrease Condenser Bleed">&minus;</button>
+            <button type="button" class="valve-wheel" id="wheel-bypass" data-valve="bypass" title="Click to open +15%, Shift-click to close">
+              <span class="wheel-spoke"></span>
+              <span class="wheel-spoke spoke-2"></span>
+              <span class="wheel-spoke spoke-3"></span>
+              <span class="wheel-hub"></span>
+            </button>
+            <button type="button" class="step-btn" data-valve="bypass" data-delta="15" aria-label="Increase Condenser Bleed">+</button>
+          </div>
+          <div class="valve-meta">
+            <strong id="val-bypass">20%</strong>
+            <span class="key-hint"><kbd>E</kbd> / <kbd>D</kbd></span>
           </div>
         </div>
       </section>
+
+      <!-- Title / Shift / Game Over Overlay -->
+      <div id="overlay" class="overlay visible" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+        <div class="overlay-card">
+          <p class="overlay-kicker" id="overlay-kicker">VACUUM TUBE LABORATORY // UNIT 07</p>
+          <h2 id="overlay-title">Filament Autoclave</h2>
+          <p id="overlay-body">
+            Balance the three steam valves to hold chamber pressure inside the target band and sterilize every tray of vacuum glassware. Watch the three fragile glass anodes &mdash; bleed excess steam or pulse their cooling jackets before they shatter!
+          </p>
+          <ul class="overlay-tips">
+            <li><kbd>Q/A</kbd> Intake &middot; <kbd>W/S</kbd> Chamber &middot; <kbd>E/D</kbd> Bleed</li>
+            <li><kbd>1/2/3</kbd> Cool Anode &middot; <kbd>Space</kbd> Emergency Purge &middot; <kbd>Enter</kbd> Seal &amp; Eject</li>
+          </ul>
+          <div class="overlay-stats" id="overlay-stats" hidden>
+            <div><span>Final Score</span><strong id="ov-score">0</strong></div>
+            <div><span>Shift Reached</span><strong id="ov-shift">1</strong></div>
+            <div><span>Trays Sterilized</span><strong id="ov-trays">0</strong></div>
+          </div>
+          <button id="overlay-action" type="button" class="primary-cta">Begin Shift 1</button>
+        </div>
+      </div>
     </main>
 
     <footer class="app-footer">
-      <span>Zero external libraries or frameworks.</span>
-      <span id="footer-hint">HTML5 + CSS3 + Vanilla JS</span>
+      <span>Pure HTML5, CSS &amp; Vanilla JavaScript &mdash; No external libraries.</span>
+      <span><kbd>P</kbd> Pause &middot; <kbd>R</kbd> Reset &middot; Click valve wheels or use keyboard</span>
     </footer>
   </div>
 

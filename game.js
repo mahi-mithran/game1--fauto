@@ -1,154 +1,1102 @@
 (function () {
   "use strict";
 
-  const GameState = Object.freeze({
-    IDLE: "IDLE",
-    RUNNING: "RUNNING",
-    PAUSED: "PAUSED"
+  const STORAGE_KEY = "filament_autoclave_best_score_v1";
+
+  const Mode = Object.freeze({
+    TITLE: "TITLE",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    SHIFT_CLEAR: "SHIFT_CLEAR",
+    GAME_OVER: "GAME_OVER"
   });
 
+  const TRAY_CATALOG = [
+    { name: "Borosilicate Flasks", minP: 46, maxP: 74, rate: 14, heatMul: 0.85, vessels: 3 },
+    { name: "Triode Valve Cores", minP: 52, maxP: 78, rate: 12.5, heatMul: 1.0, vessels: 4 },
+    { name: "Cathode Sleeves", minP: 56, maxP: 80, rate: 11.5, heatMul: 1.12, vessels: 4 },
+    { name: "Tungsten Bridge Array", minP: 60, maxP: 82, rate: 10.5, heatMul: 1.24, vessels: 5 },
+    { name: "High-Vac Diode Rack", minP: 50, maxP: 70, rate: 10.2, heatMul: 1.28, vessels: 4 },
+    { name: "Master Filament Unit", minP: 62, maxP: 80, rate: 9.8, heatMul: 1.38, vessels: 5 }
+  ];
+
   const state = {
-    mode: GameState.IDLE,
-    elapsed: 0,
-    frames: 0,
-    lastTimestamp: 0,
-    rafId: null,
-    pulsePhase: 0
+    mode: Mode.TITLE,
+    shift: 1,
+    trayIndex: 0,
+    traysInShift: 3,
+    traysCompletedTotal: 0,
+    score: 0,
+    bestScore: loadBestScore(),
+    streak: 1,
+    muted: false,
+
+    // Controls (0..100)
+    valves: {
+      intake: 42,
+      chamber: 38,
+      bypass: 22
+    },
+
+    // Simulation metrics
+    boilerPressure: 44, // 0..120 PSI
+    chamberPressure: 24, // 0..120 PSI
+    coreTemp: 92, // 40..190 C
+    ruptureRisk: 0, // 0..100%
+    sterileProgress: 0, // 0..100%
+    inBand: false,
+    inSweetSpot: false,
+    readyToEject: false,
+    ejectTimer: 0,
+    swappingTray: false,
+    swapTimer: 0,
+
+    // Cooldowns & events
+    purgeCooldown: 0,
+    purgeFlash: 0,
+    surgeActive: false,
+    surgeWarning: 0,
+    surgeTimer: 12,
+    driftTimer: 9,
+    alertText: "BOILER STANDBY",
+    alertLevel: "",
+    shakeTime: 0,
+    shakeStrength: 0,
+
+    // 3 Glass Anodes
+    anodes: [
+      { heat: 16, cracked: false, cooldown: 0, sensitivity: 0.94, coolFlash: 0 },
+      { heat: 18, cracked: false, cooldown: 0, sensitivity: 1.06, coolFlash: 0 },
+      { heat: 15, cracked: false, cooldown: 0, sensitivity: 1.0, coolFlash: 0 }
+    ],
+
+    currentTray: null,
+    particles: [],
+    sparks: [],
+    steamSpawnAccum: 0,
+    lastTime: 0,
+    elapsed: 0
   };
 
   const dom = {
     canvas: document.getElementById("fx-canvas"),
-    statusBadge: document.getElementById("status-badge"),
-    stageMessage: document.getElementById("stage-message"),
-    statState: document.getElementById("stat-state"),
-    statTime: document.getElementById("stat-time"),
-    statFrames: document.getElementById("stat-frames"),
-    btnStart: document.getElementById("btn-start"),
+    labStage: document.getElementById("lab-stage"),
+    autoclaveMachine: document.getElementById("autoclave-machine"),
+    chamberWindow: document.getElementById("chamber-window"),
+    chamberSteamVeil: document.getElementById("chamber-steam-veil"),
+    alertBanner: document.getElementById("alert-banner"),
+    alertText: document.getElementById("alert-text"),
+
+    hudShift: document.getElementById("hud-shift"),
+    hudTray: document.getElementById("hud-tray"),
+    hudScore: document.getElementById("hud-score"),
+    hudBest: document.getElementById("hud-best"),
+    hudStreak: document.getElementById("hud-streak"),
+
+    btnMute: document.getElementById("btn-mute"),
     btnPause: document.getElementById("btn-pause"),
-    btnReset: document.getElementById("btn-reset")
+    btnReset: document.getElementById("btn-reset"),
+    btnEject: document.getElementById("btn-eject"),
+    btnPurge: document.getElementById("btn-purge"),
+
+    needlePressure: document.getElementById("needle-pressure"),
+    needleBoiler: document.getElementById("needle-boiler"),
+    readoutPressure: document.getElementById("readout-pressure"),
+    readoutBoiler: document.getElementById("readout-boiler"),
+    gaugePressure: document.getElementById("gauge-pressure"),
+    gaugeBoiler: document.getElementById("gauge-boiler"),
+    dialSafeArc: document.getElementById("dial-safe-arc"),
+
+    readoutBand: document.getElementById("readout-band"),
+    bandTargetZone: document.getElementById("band-target-zone"),
+    bandSweetZone: document.getElementById("band-sweet-zone"),
+    bandMarker: document.getElementById("band-marker"),
+    readoutTemp: document.getElementById("readout-temp"),
+    barTemp: document.getElementById("bar-temp"),
+    readoutRupture: document.getElementById("readout-rupture"),
+    barRupture: document.getElementById("bar-rupture"),
+    readoutSurge: document.getElementById("readout-surge"),
+    surgeBox: document.getElementById("surge-box"),
+
+    chamberStateTag: document.getElementById("chamber-state-tag"),
+    trayAssembly: document.getElementById("tray-assembly"),
+    trayName: document.getElementById("tray-name"),
+    trayItems: document.getElementById("tray-items"),
+    sterileLabel: document.getElementById("sterile-status-label"),
+    readoutSterile: document.getElementById("readout-sterile"),
+    barSterile: document.getElementById("bar-sterile"),
+
+    anodesIntactTag: document.getElementById("anodes-intact-tag"),
+    anodeEls: [
+      document.getElementById("anode-0"),
+      document.getElementById("anode-1"),
+      document.getElementById("anode-2")
+    ],
+    anodeTempEls: [
+      document.getElementById("anode-temp-0"),
+      document.getElementById("anode-temp-1"),
+      document.getElementById("anode-temp-2")
+    ],
+    anodeFillEls: [
+      document.getElementById("anode-fill-0"),
+      document.getElementById("anode-fill-1"),
+      document.getElementById("anode-fill-2")
+    ],
+
+    wheelIntake: document.getElementById("wheel-intake"),
+    wheelChamber: document.getElementById("wheel-chamber"),
+    wheelBypass: document.getElementById("wheel-bypass"),
+    valIntake: document.getElementById("val-intake"),
+    valChamber: document.getElementById("val-chamber"),
+    valBypass: document.getElementById("val-bypass"),
+
+    overlay: document.getElementById("overlay"),
+    overlayKicker: document.getElementById("overlay-kicker"),
+    overlayTitle: document.getElementById("overlay-title"),
+    overlayBody: document.getElementById("overlay-body"),
+    overlayStats: document.getElementById("overlay-stats"),
+    ovScore: document.getElementById("ov-score"),
+    ovShift: document.getElementById("ov-shift"),
+    ovTrays: document.getElementById("ov-trays"),
+    overlayAction: document.getElementById("overlay-action")
   };
 
   const ctx = dom.canvas.getContext("2d");
 
+  // Lightweight Web Audio synthesizer (no external files)
+  let audioCtx = null;
+  function ensureAudio() {
+    if (state.muted) return null;
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function () {});
+    }
+    return audioCtx;
+  }
+
+  function playTone(freqStart, freqEnd, duration, type, volume) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freqStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+    gain.gain.setValueAtTime(volume || 0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSteamBurst(duration, volume) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const sampleCount = Math.floor(ac.sampleRate * duration);
+    const buffer = ac.createBuffer(1, sampleCount, ac.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+    }
+    const source = ac.createBufferSource();
+    source.buffer = buffer;
+
+    const filter = ac.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.value = 1400;
+    filter.Q.value = 0.7;
+
+    const gain = ac.createGain();
+    const now = ac.currentTime;
+    gain.gain.setValueAtTime(volume || 0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ac.destination);
+    source.start(now);
+  }
+
+  function loadBestScore() {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  function saveBestScore() {
+    if (state.score > state.bestScore) {
+      state.bestScore = state.score;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, String(state.bestScore));
+      } catch (err) {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+  }
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function setAlert(text, level) {
+    state.alertText = text;
+    state.alertLevel = level || "";
+  }
+
+  function buildTrayFor(shift, index) {
+    const base = TRAY_CATALOG[(shift + index - 1) % TRAY_CATALOG.length];
+    const shrink = Math.min(8, (shift - 1) * 1.4);
+    const minP = Math.round(clamp(base.minP + shrink * 0.4, 40, 72));
+    const maxP = Math.round(clamp(base.maxP - shrink * 0.6, minP + 12, 86));
+    const sweetCenter = (minP + maxP) * 0.5;
+    return {
+      name: base.name,
+      minP: minP,
+      maxP: maxP,
+      sweetMin: Math.round(sweetCenter - (maxP - minP) * 0.24),
+      sweetMax: Math.round(sweetCenter + (maxP - minP) * 0.24),
+      rate: base.rate * (1 + Math.min(0.35, (shift - 1) * 0.05)),
+      heatMul: base.heatMul * (1 + (shift - 1) * 0.12),
+      vessels: base.vessels
+    };
+  }
+
+  function renderTrayVessels(tray) {
+    dom.trayItems.innerHTML = "";
+    const count = tray ? tray.vessels : 4;
+    for (let i = 0; i < count; i++) {
+      const v = document.createElement("div");
+      v.className = "tray-vessel" + (i % 2 === 1 ? " tall" : "");
+      if (state.sterileProgress >= 100) {
+        v.classList.add("sterilized");
+      }
+      dom.trayItems.appendChild(v);
+    }
+  }
+
+  function loadTray(shift, index) {
+    state.trayIndex = index;
+    state.currentTray = buildTrayFor(shift, index);
+    state.sterileProgress = 0;
+    state.readyToEject = false;
+    state.ejectTimer = 0;
+    dom.trayName.textContent = state.currentTray.name;
+    renderTrayVessels(state.currentTray);
+    updateSafeArc();
+  }
+
+  function updateSafeArc() {
+    if (!state.currentTray || !dom.dialSafeArc) return;
+    const startDeg = -125 + (state.currentTray.minP / 120) * 250;
+    const endDeg = -125 + (state.currentTray.maxP / 120) * 250;
+    const startPct = Math.max(0, (startDeg + 180) / 360 * 100);
+    const endPct = Math.min(100, (endDeg + 180) / 360 * 100);
+    dom.dialSafeArc.style.setProperty("--arc-start", startPct.toFixed(1) + "%");
+    dom.dialSafeArc.style.setProperty("--arc-end", endPct.toFixed(1) + "%");
+  }
+
+  function startShift(shiftNum) {
+    state.shift = shiftNum;
+    state.traysInShift = Math.min(6, 2 + shiftNum);
+    state.mode = Mode.PLAYING;
+
+    state.boilerPressure = 48;
+    state.chamberPressure = 32;
+    state.coreTemp = 98;
+    state.ruptureRisk = 0;
+    state.purgeCooldown = 0;
+    state.surgeActive = false;
+    state.surgeWarning = 0;
+    state.surgeTimer = Math.max(7.5, 13.5 - shiftNum * 1.1);
+    state.driftTimer = Math.max(5.5, 10 - shiftNum * 0.8);
+
+    state.valves.intake = 45;
+    state.valves.chamber = 40;
+    state.valves.bypass = 25;
+
+    for (let i = 0; i < state.anodes.length; i++) {
+      state.anodes[i].heat = Math.min(28, 14 + shiftNum * 2);
+      state.anodes[i].cracked = false;
+      state.anodes[i].cooldown = 0;
+      state.anodes[i].coolFlash = 0;
+    }
+
+    loadTray(shiftNum, 0);
+    setAlert("SHIFT " + shiftNum + " ACTIVE — HOLD TARGET PRESSURE", "good");
+    hideOverlay();
+    dom.btnPause.disabled = false;
+    dom.btnPurge.disabled = false;
+    playTone(220, 440, 0.25, "triangle", 0.08);
+    updateUI();
+  }
+
+  function startNewGame() {
+    ensureAudio();
+    state.score = 0;
+    state.streak = 1;
+    state.traysCompletedTotal = 0;
+    state.particles = [];
+    state.sparks = [];
+    startShift(1);
+  }
+
+  function showOverlay(kicker, title, body, buttonLabel, showStats) {
+    dom.overlayKicker.textContent = kicker;
+    dom.overlayTitle.textContent = title;
+    dom.overlayBody.textContent = body;
+    dom.overlayAction.textContent = buttonLabel;
+    dom.overlayStats.hidden = !showStats;
+    if (showStats) {
+      dom.ovScore.textContent = String(state.score);
+      dom.ovShift.textContent = String(state.shift);
+      dom.ovTrays.textContent = String(state.traysCompletedTotal);
+    }
+    dom.overlay.classList.add("visible");
+  }
+
+  function hideOverlay() {
+    dom.overlay.classList.remove("visible");
+  }
+
+  function triggerShake(duration, strength) {
+    state.shakeTime = Math.max(state.shakeTime, duration);
+    state.shakeStrength = Math.max(state.shakeStrength, strength);
+  }
+
+  function spawnSteamPlume(x, y, count, speedMul) {
+    const sp = speedMul || 1;
+    for (let i = 0; i < count; i++) {
+      if (state.particles.length > 160) break;
+      state.particles.push({
+        x: x + (Math.random() - 0.5) * 24,
+        y: y + (Math.random() - 0.5) * 12,
+        vx: (Math.random() - 0.5) * 32 * sp,
+        vy: -(36 + Math.random() * 52) * sp,
+        r: 10 + Math.random() * 16,
+        grow: 18 + Math.random() * 16,
+        alpha: 0.22 + Math.random() * 0.2,
+        life: 0,
+        maxLife: 1.2 + Math.random() * 1.1
+      });
+    }
+  }
+
+  function spawnSparks(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      if (state.sparks.length > 90) break;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 70 + Math.random() * 180;
+      state.sparks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.45,
+        size: 1.8 + Math.random() * 2.2
+      });
+    }
+  }
+
+  function adjustValve(name, delta) {
+    if (state.mode !== Mode.PLAYING) return;
+    const prev = state.valves[name];
+    state.valves[name] = clamp(Math.round(prev + delta), 0, 100);
+    if (state.valves[name] !== prev) {
+      playTone(delta > 0 ? 180 : 140, delta > 0 ? 230 : 110, 0.06, "square", 0.035);
+      if (name === "bypass" && state.valves.bypass > 50) {
+        const w = dom.labStage.clientWidth;
+        const h = dom.labStage.clientHeight;
+        spawnSteamPlume(w * 0.86, h * 0.14, 4, 1.15);
+      }
+      updateUI();
+    }
+  }
+
+  function coolAnode(index) {
+    if (state.mode !== Mode.PLAYING) return;
+    const anode = state.anodes[index];
+    if (!anode || anode.cracked || anode.cooldown > 0) return;
+
+    anode.heat = Math.max(0, anode.heat - 26);
+    anode.cooldown = 1.6;
+    anode.coolFlash = 0.45;
+    state.boilerPressure = Math.max(10, state.boilerPressure - 7);
+    state.chamberPressure = Math.max(10, state.chamberPressure - 4);
+
+    const rect = dom.anodeEls[index].getBoundingClientRect();
+    const stageRect = dom.labStage.getBoundingClientRect();
+    spawnSteamPlume(
+      rect.left - stageRect.left + rect.width * 0.5,
+      rect.top - stageRect.top + rect.height * 0.35,
+      8,
+      1.3
+    );
+    playSteamBurst(0.28, 0.07);
+    updateUI();
+  }
+
+  function emergencyPurge() {
+    if (state.mode !== Mode.PLAYING || state.purgeCooldown > 0) return;
+    state.purgeCooldown = 4.2;
+    state.purgeFlash = 0.55;
+    state.boilerPressure = Math.max(12, state.boilerPressure - 30);
+    state.chamberPressure = Math.max(12, state.chamberPressure - 26);
+    state.coreTemp = Math.max(55, state.coreTemp - 20);
+    state.ruptureRisk = Math.max(0, state.ruptureRisk - 28);
+    state.sterileProgress = Math.max(0, state.sterileProgress - 8);
+    state.readyToEject = false;
+
+    for (let i = 0; i < state.anodes.length; i++) {
+      if (!state.anodes[i].cracked) {
+        state.anodes[i].heat = Math.max(0, state.anodes[i].heat - 18);
+      }
+    }
+
+    const w = dom.labStage.clientWidth;
+    const h = dom.labStage.clientHeight;
+    spawnSteamPlume(w * 0.16, h * 0.16, 12, 1.8);
+    spawnSteamPlume(w * 0.5, h * 0.12, 14, 1.9);
+    spawnSteamPlume(w * 0.84, h * 0.16, 12, 1.8);
+    triggerShake(0.32, 7);
+    playSteamBurst(0.6, 0.12);
+    setAlert("EMERGENCY PURGE VENTED STEAM!", "warn");
+    updateUI();
+  }
+
+  function completeTray(manualBonus) {
+    if (state.swappingTray) return;
+    state.swappingTray = true;
+    state.swapTimer = 0.55;
+    state.readyToEject = false;
+    state.traysCompletedTotal += 1;
+
+    const intact = state.anodes.filter(function (a) { return !a.cracked; }).length;
+    const basePts = 250 + state.shift * 75;
+    const bonus = (manualBonus ? 150 : 0) + intact * 40;
+    const usedStreak = state.streak;
+    const totalPts = (basePts + bonus) * usedStreak;
+    state.score += totalPts;
+    state.streak = Math.min(5, state.streak + 1);
+    saveBestScore();
+
+    const rect = dom.chamberWindow.getBoundingClientRect();
+    const stageRect = dom.labStage.getBoundingClientRect();
+    spawnSteamPlume(
+      rect.left - stageRect.left + rect.width * 0.5,
+      rect.top - stageRect.top + rect.height * 0.5,
+      10,
+      1.1
+    );
+    playTone(523.25, 783.99, 0.28, "triangle", 0.09);
+    dom.trayAssembly.classList.add("swapping");
+    setAlert(
+      manualBonus
+        ? "SEAL BONUS! +" + totalPts
+        : "TRAY STERILIZED!",
+      "good"
+    );
+  }
+
+  function triggerGameOver(reasonTitle, reasonText) {
+    state.mode = Mode.GAME_OVER;
+    saveBestScore();
+    dom.btnPause.disabled = true;
+    dom.btnPurge.disabled = true;
+    dom.btnEject.disabled = true;
+    triggerShake(0.5, 11);
+    playTone(130, 42, 0.55, "sawtooth", 0.11);
+    showOverlay("CONTAINMENT LOST", reasonTitle, reasonText, "Restart Shift 1", true);
+    setAlert(reasonTitle, "danger");
+    updateUI();
+  }
+
+  function triggerShiftClear() {
+    const intact = state.anodes.filter(function (a) { return !a.cracked; }).length;
+    const shiftBonus = intact * 200 * state.shift;
+    state.score += shiftBonus;
+    saveBestScore();
+    state.mode = Mode.SHIFT_CLEAR;
+    dom.btnPause.disabled = true;
+    dom.btnPurge.disabled = true;
+    dom.btnEject.disabled = true;
+    playTone(440, 880, 0.35, "triangle", 0.1);
+    showOverlay(
+      "SHIFT " + state.shift + " COMPLETE",
+      "All Trays Sterilized",
+      "Anodes intact: " + intact + " / 3. Bonus awarded: +" + shiftBonus + " pts. Steam pressure windows tighten next shift.",
+      "Start Shift " + (state.shift + 1),
+      true
+    );
+    setAlert("SHIFT " + state.shift + " CLEARED!", "good");
+    updateUI();
+  }
+
+  function stepSimulation(dt) {
+    state.elapsed += dt;
+
+    if (state.shakeTime > 0) {
+      state.shakeTime = Math.max(0, state.shakeTime - dt);
+    }
+    if (state.purgeFlash > 0) {
+      state.purgeFlash = Math.max(0, state.purgeFlash - dt);
+    }
+    if (state.purgeCooldown > 0) {
+      state.purgeCooldown = Math.max(0, state.purgeCooldown - dt);
+    }
+
+    // Update particles regardless of mode so idle steam feels alive
+    updateParticles(dt);
+
+    if (state.mode !== Mode.PLAYING) {
+      // Gentle ambient steam on title/overlays
+      state.steamSpawnAccum += dt;
+      if (state.steamSpawnAccum > 0.45) {
+        state.steamSpawnAccum = 0;
+        const w = dom.labStage.clientWidth;
+        const h = dom.labStage.clientHeight;
+        spawnSteamPlume(w * (0.18 + Math.random() * 0.64), h * 0.25, 1, 0.55);
+      }
+      return;
+    }
+
+    // Handle tray swap animation
+    if (state.swappingTray) {
+      state.swapTimer -= dt;
+      if (state.swapTimer <= 0) {
+        state.swappingTray = false;
+        dom.trayAssembly.classList.remove("swapping");
+        if (state.trayIndex + 1 >= state.traysInShift) {
+          triggerShiftClear();
+          return;
+        }
+        loadTray(state.shift, state.trayIndex + 1);
+      }
+    }
+
+    // Surge event scheduling
+    state.surgeTimer -= dt;
+    if (!state.surgeActive && state.surgeWarning <= 0 && state.surgeTimer <= 0) {
+      state.surgeWarning = 3.2;
+      playTone(300, 380, 0.18, "sawtooth", 0.045);
+      setAlert("INCOMING BOILER SURGE — READY CONDENSER BLEED!", "warn");
+    }
+    if (state.surgeWarning > 0) {
+      state.surgeWarning -= dt;
+      if (state.surgeWarning <= 0) {
+        state.surgeActive = true;
+        state.surgeTimer = 3.6 + Math.min(2.5, state.shift * 0.4);
+        triggerShake(0.25, 4);
+        playSteamBurst(0.45, 0.08);
+        setAlert("BOILER PRESSURE SURGE ACTIVE!", "danger");
+      }
+    } else if (state.surgeActive && state.surgeTimer <= 0) {
+      state.surgeActive = false;
+      state.surgeTimer = Math.max(8, 15 - state.shift * 1.1);
+      setAlert("SURGE SUBSIDED — STABILIZE CHAMBER", "");
+    }
+
+    // Valve drift twist on Shift 2+
+    if (state.shift >= 2) {
+      state.driftTimer -= dt;
+      if (state.driftTimer <= 0) {
+        state.driftTimer = Math.max(4.8, 9.5 - state.shift * 0.8);
+        const keys = ["intake", "chamber", "bypass"];
+        const target = keys[Math.floor(Math.random() * keys.length)];
+        const shiftDir = target === "bypass" ? -10 : 10;
+        state.valves[target] = clamp(state.valves[target] + shiftDir, 0, 100);
+        playTone(155, 130, 0.1, "square", 0.04);
+      }
+    }
+
+    // Pressure & Temperature physics
+    const intake = state.valves.intake / 100;
+    const chamber = state.valves.chamber / 100;
+    const bypass = state.valves.bypass / 100;
+    const surgeBoost = state.surgeActive ? 19 + state.shift * 1.5 : 0;
+
+    // Boiler manifold rises with intake + surge, drops with chamber flow + bypass bleed
+    const boilerInflow = 10 + intake * 66 + surgeBoost;
+    const boilerOutflow = chamber * 34 + bypass * 44 + 8;
+    state.boilerPressure = clamp(
+      state.boilerPressure + (boilerInflow - boilerOutflow) * 0.44 * dt,
+      8,
+      120
+    );
+
+    // Chamber pressure moves toward equilibrium driven by chamber gate & boiler line
+    const chamberTarget = clamp(
+      state.boilerPressure * (0.28 + chamber * 0.78) - bypass * 24,
+      8,
+      120
+    );
+    state.chamberPressure += (chamberTarget - state.chamberPressure) * (0.68 + chamber * 0.4) * dt;
+
+    // Core temperature follows chamber pressure
+    const targetTemp = 48 + state.chamberPressure * 1.18 + (state.surgeActive ? 8 : 0);
+    state.coreTemp += (targetTemp - state.coreTemp) * 0.55 * dt;
+
+    // Overpressure rupture check
+    if (state.chamberPressure >= 90 || state.boilerPressure >= 102) {
+      const overAmt = Math.max(state.chamberPressure - 90, state.boilerPressure - 102);
+      state.ruptureRisk = clamp(state.ruptureRisk + (8 + overAmt * 0.9) * dt, 0, 100);
+      if (state.ruptureRisk > 40) {
+        triggerShake(0.08, 2.5);
+      }
+      if (state.ruptureRisk >= 100) {
+        triggerGameOver(
+          "Boiler Overpressure Rupture",
+          "Steam pressure breached critical containment! Use Condenser Bleed [E] or Emergency Purge [Space] sooner."
+        );
+        return;
+      }
+    } else {
+      state.ruptureRisk = Math.max(0, state.ruptureRisk - 10 * dt);
+    }
+
+    // Sterilization logic
+    const tray = state.currentTray;
+    state.inBand =
+      state.chamberPressure >= tray.minP && state.chamberPressure <= tray.maxP;
+    state.inSweetSpot =
+      state.chamberPressure >= tray.sweetMin && state.chamberPressure <= tray.sweetMax;
+
+    if (!state.swappingTray) {
+      if (state.inBand && !state.readyToEject) {
+        const gain = tray.rate * (state.inSweetSpot ? 1.38 : 1.0);
+        state.sterileProgress = clamp(state.sterileProgress + gain * dt, 0, 100);
+        if (state.sterileProgress >= 100) {
+          state.readyToEject = true;
+          state.ejectTimer = 2.1;
+          renderTrayVessels(tray);
+          playTone(587.33, 880, 0.18, "sine", 0.08);
+          setAlert("TRAY STERILIZED — HIT ENTER TO SEAL BONUS!", "good");
+        }
+      } else if (!state.readyToEject) {
+        const decay = state.chamberPressure < tray.minP ? 2.4 : 1.4;
+        state.sterileProgress = Math.max(0, state.sterileProgress - decay * dt);
+      } else {
+        state.ejectTimer -= dt;
+        if (state.ejectTimer <= 0) {
+          completeTray(false);
+        }
+      }
+    }
+
+    // Glass Anodes overheating simulation
+    const intactCount = state.anodes.filter(function (a) { return !a.cracked; }).length;
+    const loadShare = intactCount > 0 ? 3 / intactCount : 3;
+    let hottest = 0;
+
+    for (let i = 0; i < state.anodes.length; i++) {
+      const a = state.anodes[i];
+      if (a.cooldown > 0) a.cooldown = Math.max(0, a.cooldown - dt);
+      if (a.coolFlash > 0) a.coolFlash = Math.max(0, a.coolFlash - dt);
+      if (a.cracked) continue;
+
+      const thermalDrive =
+        Math.max(0, state.chamberPressure - 40) * 0.17 +
+        Math.max(0, state.boilerPressure - 58) * 0.14 +
+        (state.surgeActive ? 7.5 : 0);
+      const cooling = 7.2 + bypass * 17.5;
+      const net = (thermalDrive * a.sensitivity * tray.heatMul * (0.7 + loadShare * 0.3)) - cooling;
+
+      a.heat = clamp(a.heat + net * dt, 4, 100);
+      if (a.heat > hottest) hottest = a.heat;
+
+      if (a.heat >= 100) {
+        a.cracked = true;
+        state.streak = 1;
+        triggerShake(0.4, 9);
+        playTone(620, 95, 0.34, "sawtooth", 0.1);
+        playSteamBurst(0.35, 0.08);
+        const rect = dom.anodeEls[i].getBoundingClientRect();
+        const stageRect = dom.labStage.getBoundingClientRect();
+        spawnSparks(
+          rect.left - stageRect.left + rect.width * 0.5,
+          rect.top - stageRect.top + rect.height * 0.38,
+          24
+        );
+        setAlert("ANODE AN-" + (i + 1) + " SHATTERED! LOAD SHIFTED!", "danger");
+      }
+    }
+
+    const remaining = state.anodes.filter(function (a) { return !a.cracked; }).length;
+    if (remaining === 0) {
+      triggerGameOver(
+        "Total Anode Failure",
+        "All three glass anodes overheated and shattered. Keep Condenser Bleed open or click anodes [1/2/3] to cool them!"
+      );
+      return;
+    }
+
+    // Dynamic ambient steam emission based on pressure & bypass
+    state.steamSpawnAccum += dt * (1 + bypass * 2.4 + (state.surgeActive ? 2 : 0));
+    if (state.steamSpawnAccum > 0.22) {
+      state.steamSpawnAccum = 0;
+      const w = dom.labStage.clientWidth;
+      const h = dom.labStage.clientHeight;
+      if (state.chamberPressure > 52) {
+        spawnSteamPlume(w * 0.5, h * 0.18, 1, 0.8 + state.chamberPressure / 140);
+      }
+      if (bypass > 0.35) {
+        spawnSteamPlume(w * 0.88, h * 0.16, 1, 0.7 + bypass);
+      }
+      if (state.boilerPressure > 75 || state.surgeActive) {
+        spawnSteamPlume(w * 0.14, h * 0.16, 1, 1.0);
+      }
+    }
+
+    // Contextual alert status when no urgent surge/eject banner is active
+    if (!state.surgeActive && state.surgeWarning <= 0 && !state.readyToEject && !state.swappingTray) {
+      if (state.ruptureRisk > 20 || state.chamberPressure >= 90) {
+        setAlert("OVERPRESSURE! OPEN BLEED [E] OR PURGE [SPACE]", "danger");
+      } else if (hottest >= 78) {
+        setAlert("ANODE OVERHEAT WARNING — COOL [1/2/3]!", "danger");
+      } else if (state.inSweetSpot) {
+        setAlert("SWEET SPOT HOLD — RAPID STERILIZATION", "good");
+      } else if (state.inBand) {
+        setAlert("PRESSURE IN SAFE BAND — STERILIZING", "good");
+      } else if (state.chamberPressure < tray.minP) {
+        setAlert("PRESSURE LOW — OPEN INTAKE [Q] OR CHAMBER [W]", "warn");
+      } else {
+        setAlert("PRESSURE HIGH — OPEN CONDENSER BLEED [E]", "warn");
+      }
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        state.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx += Math.sin(state.elapsed * 2 + i) * 8 * dt;
+      p.r += p.grow * dt;
+    }
+
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const s = state.sparks[i];
+      s.life += dt;
+      if (s.life >= s.maxLife) {
+        state.sparks.splice(i, 1);
+        continue;
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 320 * dt;
+    }
+  }
+
+  function renderCanvas() {
+    const w = dom.labStage.clientWidth;
+    const h = dom.labStage.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw soft steam puffs
+    for (let i = 0; i < state.particles.length; i++) {
+      const p = state.particles[i];
+      const t = p.life / p.maxLife;
+      const alpha = p.alpha * (1 - t);
+      const grad = ctx.createRadialGradient(p.x, p.y, p.r * 0.1, p.x, p.y, p.r);
+      grad.addColorStop(0, "rgba(255, 228, 195, " + alpha.toFixed(3) + ")");
+      grad.addColorStop(0.55, "rgba(210, 178, 145, " + (alpha * 0.45).toFixed(3) + ")");
+      grad.addColorStop(1, "rgba(180, 140, 100, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw glowing orange sparks
+    for (let i = 0; i < state.sparks.length; i++) {
+      const s = state.sparks[i];
+      const alpha = 1 - s.life / s.maxLife;
+      ctx.fillStyle = "rgba(255, 170, 70, " + alpha.toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Brief purge flash veil
+    if (state.purgeFlash > 0) {
+      ctx.fillStyle = "rgba(255, 232, 200, " + (state.purgeFlash * 0.25).toFixed(3) + ")";
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  function updateUI() {
+    dom.hudShift.textContent = String(state.shift);
+    const shownTray = state.currentTray ? Math.min(state.trayIndex + 1, state.traysInShift) : 0;
+    dom.hudTray.textContent = shownTray + " / " + state.traysInShift;
+    dom.hudScore.textContent = String(state.score);
+    dom.hudBest.textContent = String(state.bestScore);
+    dom.hudStreak.textContent = "x" + state.streak;
+
+    // Alert banner
+    dom.alertText.textContent = state.alertText;
+    dom.alertBanner.className = "alert-banner" + (state.alertLevel ? " " + state.alertLevel : "");
+
+    // Dial gauges (-125deg..+125deg across 0..120 PSI)
+    const pAngle = -125 + (state.chamberPressure / 120) * 250;
+    const bAngle = -125 + (state.boilerPressure / 120) * 250;
+    dom.needlePressure.style.transform = "translateX(-50%) rotate(" + pAngle.toFixed(1) + "deg)";
+    dom.needleBoiler.style.transform = "translateX(-50%) rotate(" + bAngle.toFixed(1) + "deg)";
+    dom.readoutPressure.textContent = String(Math.round(state.chamberPressure));
+    dom.readoutBoiler.textContent = String(Math.round(state.boilerPressure));
+    dom.gaugePressure.setAttribute("aria-valuenow", String(Math.round(state.chamberPressure)));
+    dom.gaugeBoiler.setAttribute("aria-valuenow", String(Math.round(state.boilerPressure)));
+
+    // Safe target band
+    if (state.currentTray) {
+      dom.readoutBand.textContent = state.currentTray.minP + " – " + state.currentTray.maxP + " PSI";
+      dom.bandTargetZone.style.left = (state.currentTray.minP / 120) * 100 + "%";
+      dom.bandTargetZone.style.width = ((state.currentTray.maxP - state.currentTray.minP) / 120) * 100 + "%";
+      dom.bandSweetZone.style.left = (state.currentTray.sweetMin / 120) * 100 + "%";
+      dom.bandSweetZone.style.width = ((state.currentTray.sweetMax - state.currentTray.sweetMin) / 120) * 100 + "%";
+    }
+    dom.bandMarker.style.left = clamp((state.chamberPressure / 120) * 100, 0, 100) + "%";
+
+    // Temp & Rupture
+    dom.readoutTemp.textContent = Math.round(state.coreTemp) + "°C";
+    dom.barTemp.style.width = clamp(((state.coreTemp - 40) / 150) * 100, 0, 100) + "%";
+    dom.readoutRupture.textContent = Math.round(state.ruptureRisk) + "%";
+    dom.barRupture.style.width = clamp(state.ruptureRisk, 0, 100) + "%";
+
+    // Surge readout
+    if (state.surgeActive) {
+      dom.readoutSurge.textContent = "SURGING!";
+      dom.surgeBox.className = "surge-box surging";
+    } else if (state.surgeWarning > 0) {
+      dom.readoutSurge.textContent = "Spike in " + state.surgeWarning.toFixed(1) + "s";
+      dom.surgeBox.className = "surge-box warning";
+    } else {
+      dom.readoutSurge.textContent = "Steady Head";
+      dom.surgeBox.className = "surge-box";
+    }
+
+    // Chamber visual heat & progress
+    const heatNorm = clamp((state.chamberPressure - 15) / 85, 0.08, 1);
+    dom.chamberWindow.style.setProperty("--heat", heatNorm.toFixed(2));
+    dom.chamberSteamVeil.style.opacity = (0.14 + heatNorm * 0.42).toFixed(2);
+    dom.readoutSterile.textContent = Math.round(state.sterileProgress) + "%";
+    dom.barSterile.style.width = clamp(state.sterileProgress, 0, 100) + "%";
+
+    if (state.readyToEject) {
+      dom.chamberStateTag.textContent = "STERILE";
+      dom.chamberStateTag.className = "state-tag in-band";
+      dom.sterileLabel.textContent = "Ready — Seal Bonus (" + state.ejectTimer.toFixed(1) + "s)";
+      dom.btnEject.disabled = false;
+      dom.btnEject.classList.add("ready");
+    } else if (state.mode === Mode.PLAYING) {
+      dom.btnEject.disabled = true;
+      dom.btnEject.classList.remove("ready");
+      dom.sterileLabel.textContent = "Sterilization Progress";
+      if (state.chamberPressure >= 90) {
+        dom.chamberStateTag.textContent = "CRITICAL";
+        dom.chamberStateTag.className = "state-tag hot";
+      } else if (state.inBand) {
+        dom.chamberStateTag.textContent = state.inSweetSpot ? "OPTIMAL" : "IN BAND";
+        dom.chamberStateTag.className = "state-tag in-band";
+      } else {
+        dom.chamberStateTag.textContent = "ADJUST";
+        dom.chamberStateTag.className = "state-tag";
+      }
+    } else {
+      dom.chamberStateTag.textContent = state.mode === Mode.PAUSED ? "PAUSED" : "IDLE";
+      dom.chamberStateTag.className = "state-tag";
+      dom.btnEject.disabled = true;
+      dom.btnEject.classList.remove("ready");
+    }
+
+    // Purge button
+    if (state.purgeCooldown > 0) {
+      dom.btnPurge.disabled = true;
+      dom.btnPurge.textContent = "Purge Recharging (" + state.purgeCooldown.toFixed(1) + "s)";
+    } else {
+      dom.btnPurge.disabled = state.mode !== Mode.PLAYING;
+      dom.btnPurge.textContent = "Emergency Purge [Space]";
+    }
+
+    // Anodes
+    let intact = 0;
+    for (let i = 0; i < state.anodes.length; i++) {
+      const a = state.anodes[i];
+      const el = dom.anodeEls[i];
+      if (!a.cracked) intact += 1;
+      el.classList.toggle("cracked", a.cracked);
+      el.classList.toggle("hot", !a.cracked && a.heat >= 70);
+      el.classList.toggle("cooling", a.coolFlash > 0);
+      el.style.setProperty("--heat", (a.heat / 100).toFixed(2));
+      dom.anodeTempEls[i].textContent = a.cracked ? "BRK" : Math.round(a.heat) + "%";
+      dom.anodeFillEls[i].style.width = (a.cracked ? 100 : Math.round(a.heat)) + "%";
+      el.disabled = a.cracked || state.mode !== Mode.PLAYING;
+    }
+    dom.anodesIntactTag.textContent = intact + " / 3";
+
+    // Valves rotation
+    dom.valIntake.textContent = state.valves.intake + "%";
+    dom.valChamber.textContent = state.valves.chamber + "%";
+    dom.valBypass.textContent = state.valves.bypass + "%";
+    dom.wheelIntake.style.transform = "rotate(" + (state.valves.intake * 2.4) + "deg)";
+    dom.wheelChamber.style.transform = "rotate(" + (state.valves.chamber * 2.4) + "deg)";
+    dom.wheelBypass.style.transform = "rotate(" + (state.valves.bypass * 2.4) + "deg)";
+
+    // Screen shake
+    if (state.shakeTime > 0) {
+      const sx = (Math.random() - 0.5) * 2 * state.shakeStrength;
+      const sy = (Math.random() - 0.5) * 2 * state.shakeStrength;
+      dom.labStage.style.transform = "translate(" + sx.toFixed(1) + "px, " + sy.toFixed(1) + "px)";
+    } else {
+      dom.labStage.style.transform = "";
+    }
+
+    dom.btnMute.textContent = "Sound: " + (state.muted ? "OFF" : "ON");
+    dom.btnPause.textContent = state.mode === Mode.PAUSED ? "Resume" : "Pause";
+  }
+
   function resizeCanvas() {
-    const rect = dom.canvas.parentElement.getBoundingClientRect();
+    const rect = dom.labStage.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     dom.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
     dom.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function updateUI() {
-    dom.statState.textContent = state.mode;
-    dom.statTime.textContent = state.elapsed.toFixed(1) + "s";
-    dom.statFrames.textContent = String(state.frames);
+  function togglePause() {
+    if (state.mode === Mode.PLAYING) {
+      state.mode = Mode.PAUSED;
+      setAlert("SHIFT PAUSED", "");
+    } else if (state.mode === Mode.PAUSED) {
+      state.mode = Mode.PLAYING;
+      setAlert("SHIFT RESUMED", "good");
+    }
+    updateUI();
+  }
 
-    if (state.mode === GameState.IDLE) {
-      dom.statusBadge.textContent = "STANDBY";
-      dom.stageMessage.innerHTML =
-        "Press <strong>Start Shift</strong> to initialize the 2D simulation loop.";
-      dom.btnStart.disabled = false;
-      dom.btnPause.disabled = true;
-      dom.btnPause.textContent = "Pause";
-    } else if (state.mode === GameState.RUNNING) {
-      dom.statusBadge.textContent = "ACTIVE";
-      dom.stageMessage.textContent =
-        "Core HTML5/CSS/JS simulation loop running. Ready for autoclave gameplay systems.";
-      dom.btnStart.disabled = true;
-      dom.btnPause.disabled = false;
-      dom.btnPause.textContent = "Pause";
+  function handleOverlayAction() {
+    if (state.mode === Mode.SHIFT_CLEAR) {
+      startShift(state.shift + 1);
     } else {
-      dom.statusBadge.textContent = "PAUSED";
-      dom.stageMessage.textContent = "Simulation paused. Resume when ready.";
-      dom.btnStart.disabled = true;
-      dom.btnPause.disabled = false;
-      dom.btnPause.textContent = "Resume";
+      startNewGame();
     }
   }
 
-  function render() {
-    const width = dom.canvas.parentElement.clientWidth;
-    const height = dom.canvas.parentElement.clientHeight;
-    ctx.clearRect(0, 0, width, height);
+  function bindEvents() {
+    window.addEventListener("resize", resizeCanvas);
 
-    const cx = width * 0.5;
-    const cy = height * 0.5;
-    const baseRadius = Math.min(width, height) * 0.28;
-    const wave = Math.sin(state.pulsePhase) * 14;
+    dom.overlayAction.addEventListener("click", handleOverlayAction);
+    dom.btnPause.addEventListener("click", togglePause);
+    dom.btnReset.addEventListener("click", startNewGame);
+    dom.btnPurge.addEventListener("click", emergencyPurge);
+    dom.btnEject.addEventListener("click", function () {
+      if (state.readyToEject && state.mode === Mode.PLAYING) {
+        completeTray(true);
+      }
+    });
 
-    ctx.save();
-    ctx.strokeStyle =
-      state.mode === GameState.RUNNING
-        ? "rgba(255, 160, 70, 0.28)"
-        : "rgba(180, 180, 180, 0.14)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius + wave, 0, Math.PI * 2);
-    ctx.stroke();
+    dom.btnMute.addEventListener("click", function () {
+      state.muted = !state.muted;
+      updateUI();
+    });
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius * 1.28 - wave * 0.6, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function step(dt) {
-    if (state.mode === GameState.RUNNING) {
-      state.elapsed += dt;
-      state.frames += 1;
-      state.pulsePhase += dt * 2.4;
-    } else {
-      state.pulsePhase += dt * 0.7;
+    // Valve step buttons
+    const stepBtns = document.querySelectorAll(".step-btn");
+    for (let i = 0; i < stepBtns.length; i++) {
+      stepBtns[i].addEventListener("click", function () {
+        adjustValve(this.dataset.valve, Number(this.dataset.delta));
+      });
     }
+
+    // Valve wheels (click to open, shift/right-click to close)
+    const wheels = document.querySelectorAll(".valve-wheel");
+    for (let i = 0; i < wheels.length; i++) {
+      wheels[i].addEventListener("click", function (ev) {
+        adjustValve(this.dataset.valve, ev.shiftKey ? -15 : 15);
+      });
+      wheels[i].addEventListener("contextmenu", function (ev) {
+        ev.preventDefault();
+        adjustValve(this.dataset.valve, -15);
+      });
+    }
+
+    // Anode cooling click
+    for (let i = 0; i < dom.anodeEls.length; i++) {
+      dom.anodeEls[i].addEventListener("click", function () {
+        coolAnode(Number(this.dataset.anode));
+      });
+    }
+
+    // Keyboard controls
+    window.addEventListener("keydown", function (ev) {
+      const key = ev.key.toLowerCase();
+      if (key === " " || key === "enter") {
+        if (state.mode === Mode.PLAYING) ev.preventDefault();
+      }
+
+      if (key === "p") {
+        togglePause();
+        return;
+      }
+      if (key === "r") {
+        startNewGame();
+        return;
+      }
+
+      if (state.mode !== Mode.PLAYING) {
+        if (key === "enter" && (state.mode === Mode.TITLE || state.mode === Mode.SHIFT_CLEAR || state.mode === Mode.GAME_OVER)) {
+          handleOverlayAction();
+        }
+        return;
+      }
+
+      if (key === "q") adjustValve("intake", 10);
+      else if (key === "a") adjustValve("intake", -10);
+      else if (key === "w") adjustValve("chamber", 10);
+      else if (key === "s") adjustValve("chamber", -10);
+      else if (key === "e") adjustValve("bypass", 10);
+      else if (key === "d") adjustValve("bypass", -10);
+      else if (key === "1") coolAnode(0);
+      else if (key === "2") coolAnode(1);
+      else if (key === "3") coolAnode(2);
+      else if (key === " ") emergencyPurge();
+      else if (key === "enter" && state.readyToEject) completeTray(true);
+    });
   }
 
   function loop(timestamp) {
-    if (!state.lastTimestamp) {
-      state.lastTimestamp = timestamp;
-    }
-    const dt = Math.min((timestamp - state.lastTimestamp) / 1000, 0.05);
-    state.lastTimestamp = timestamp;
+    if (!state.lastTime) state.lastTime = timestamp;
+    const dt = Math.min((timestamp - state.lastTime) / 1000, 0.05);
+    state.lastTime = timestamp;
 
-    step(dt);
-    render();
+    stepSimulation(dt);
+    renderCanvas();
     updateUI();
 
-    state.rafId = window.requestAnimationFrame(loop);
-  }
-
-  function startGame() {
-    if (state.mode === GameState.IDLE) {
-      state.mode = GameState.RUNNING;
-      updateUI();
-    }
-  }
-
-  function togglePause() {
-    if (state.mode === GameState.RUNNING) {
-      state.mode = GameState.PAUSED;
-    } else if (state.mode === GameState.PAUSED) {
-      state.mode = GameState.RUNNING;
-    }
-    updateUI();
-  }
-
-  function resetGame() {
-    state.mode = GameState.IDLE;
-    state.elapsed = 0;
-    state.frames = 0;
-    state.pulsePhase = 0;
-    updateUI();
+    window.requestAnimationFrame(loop);
   }
 
   function init() {
+    state.currentTray = buildTrayFor(1, 0);
+    dom.trayName.textContent = state.currentTray.name;
+    renderTrayVessels(state.currentTray);
+    updateSafeArc();
     resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
-    dom.btnStart.addEventListener("click", startGame);
-    dom.btnPause.addEventListener("click", togglePause);
-    dom.btnReset.addEventListener("click", resetGame);
-
+    bindEvents();
     updateUI();
-    state.rafId = window.requestAnimationFrame(loop);
+    window.requestAnimationFrame(loop);
   }
 
   init();
