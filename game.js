@@ -5,6 +5,8 @@
   const STORAGE_KEY = "filament_autoclave_best_score_v1";
   const PROGRESS_KEY = "filament_autoclave_progress_v1";
   const SCORES_KEY = "filament_autoclave_level_scores_v1";
+  const UNLOCKED_KEY = "filament_autoclave_unlocked_level_v1";
+  const LAST_SCORE_KEY = "filament_autoclave_last_score_v1";
 
   const Mode = Object.freeze({
     TITLE: "TITLE",
@@ -140,8 +142,9 @@
     trayIndex: 0,
     traysInShift: 3,
     traysCompletedTotal: 0,
-    score: 0,
+    score: loadLastScore(),
     bestScore: loadBestScore(),
+    unlockedLevel: loadUnlockedLevel(),
     clearedLevels: loadClearedLevels(),
     levelScores: loadLevelScores(),
     levelStartScore: 0,
@@ -233,6 +236,7 @@
 
     btnMenu: document.getElementById("btn-menu"),
     btnLevels: document.getElementById("btn-levels"),
+    btnClearSave: document.getElementById("btn-clear-save"),
     btnMute: document.getElementById("btn-mute"),
     btnPause: document.getElementById("btn-pause"),
     btnReset: document.getElementById("btn-reset"),
@@ -408,14 +412,54 @@
     }
   }
 
+  function loadLastScore() {
+    try {
+      const saved = window.localStorage.getItem(LAST_SCORE_KEY);
+      return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
+    } catch (err) {
+      return 0;
+    }
+  }
+
+  function loadUnlockedLevel() {
+    try {
+      const saved = window.localStorage.getItem(UNLOCKED_KEY);
+      return saved ? clamp(parseInt(saved, 10) || 1, 1, LEVELS.length) : 1;
+    } catch (err) {
+      return 1;
+    }
+  }
+
   function saveProgress() {
     try {
       window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(state.clearedLevels));
       window.localStorage.setItem(SCORES_KEY, JSON.stringify(state.levelScores));
       window.localStorage.setItem(STORAGE_KEY, String(state.bestScore));
+      window.localStorage.setItem(UNLOCKED_KEY, String(state.unlockedLevel));
+      window.localStorage.setItem(LAST_SCORE_KEY, String(state.score));
     } catch (err) {
       // Ignore storage errors in restricted contexts
     }
+  }
+
+  function clearSavedProgress() {
+    state.clearedLevels = {};
+    state.levelScores = {};
+    state.unlockedLevel = 1;
+    state.score = 0;
+    state.bestScore = 0;
+    try {
+      window.localStorage.removeItem(PROGRESS_KEY);
+      window.localStorage.removeItem(SCORES_KEY);
+      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(UNLOCKED_KEY);
+      window.localStorage.removeItem(LAST_SCORE_KEY);
+    } catch (err) {
+      // Ignore storage errors in restricted contexts
+    }
+    renderLevelGrid();
+    showFeedback("Saved progress cleared", "warn");
+    updateUI();
   }
 
   function loadLevelScores() {
@@ -484,7 +528,7 @@
   }
 
   function isLevelUnlocked(levelId) {
-    if (levelId === 1) return true;
+    if (levelId <= state.unlockedLevel) return true;
     // Allow replaying any completed level OR advancing to the level after a completed one
     return Boolean(state.clearedLevels[levelId] || state.clearedLevels[levelId - 1]);
   }
@@ -1040,6 +1084,7 @@
     state.score += baseCompletion + anodeBonus + movesBonus + exactBonus;
 
     state.clearedLevels[state.shift] = true;
+    state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(LEVELS.length, state.shift + 1));
     state.levelScores[state.shift] = Math.max(
       Number(state.levelScores[state.shift]) || 0,
       levelEarned
@@ -1733,6 +1778,9 @@
     dom.tabInstructions.addEventListener("click", function () {
       setMenuTab("instructions");
     });
+    if (dom.btnClearSave) {
+      dom.btnClearSave.addEventListener("click", clearSavedProgress);
+    }
     dom.btnLevels.addEventListener("click", function () {
       openMainMenu("levels");
     });
