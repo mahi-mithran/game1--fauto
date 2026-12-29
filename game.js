@@ -673,7 +673,7 @@
     dom.overlayStats.hidden = !showStats;
     dom.overlayMenuBtn.hidden = !showMenuBtn;
     if (dom.overlayCard) {
-      dom.overlayCard.classList.remove("fail-pressure", "fail-overheat");
+      dom.overlayCard.classList.remove("fail-pressure", "fail-overheat", "victory-screen");
       if (cardClass) dom.overlayCard.classList.add(cardClass);
     }
     if (dom.menuTabs && dom.panelLevels && dom.panelInstructions) {
@@ -1072,15 +1072,17 @@
         cls: "total-row"
       });
       showOverlay(
-        "ALL 6 LEVELS MASTERED // FINAL SCORE",
+        "ALL 6 LEVELS MASTERED // VICTORY",
         "Autoclave Certified!",
         "Final Score: " + totalCampaign + " pts (Rank " + rank + "). Every vacuum tube tray sterilized and logged!",
         "Play Again (Level 1)",
         true,
+        true,
+        "victory-screen",
         true
       );
       renderScoreBreakdown(summaryRows);
-      setAlert("FINAL SCORE: " + totalCampaign + " PTS — RANK " + rank + "!", "good");
+      setAlert("VICTORY! FINAL SCORE: " + totalCampaign + " PTS — RANK " + rank + "!", "good");
     } else {
       const nextLvl = LEVELS[state.shift];
       state.mode = Mode.SHIFT_CLEAR;
@@ -1090,6 +1092,8 @@
         "Next: Level " + nextLvl.id + " — " + nextLvl.title + " (" + nextLvl.shortDesc + ").",
         "Start Level " + nextLvl.id,
         true,
+        true,
+        "victory-screen",
         true
       );
       renderScoreBreakdown([
