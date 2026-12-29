@@ -1615,6 +1615,7 @@
   }
 
   function updateUI() {
+    document.body.dataset.level = String(state.shift);
     dom.hudShift.textContent = state.shift + " / " + LEVELS.length;
     const shownTray = state.currentTray ? Math.min(state.trayIndex + 1, state.traysInShift) : 0;
     dom.hudTray.textContent = shownTray + " / " + state.traysInShift;

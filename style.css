@@ -2028,6 +2028,56 @@ kbd {
 }
 
 /* ============================================================================
+   PER-LEVEL VACUUM TUBE LABORATORY THEMES (Levels 1–6)
+   ============================================================================ */
+body[data-level="1"] {
+  --bronze-mid: #8d6330;
+  --tungsten-hot: #ff942e;
+  --tungsten-bright: #ffca6b;
+}
+
+body[data-level="2"] {
+  --bronze-mid: #9a552a;
+  --copper-mid: #b35a2a;
+  --tungsten-hot: #ff8224;
+  --bg-obsidian: #0c0705;
+}
+
+body[data-level="3"] {
+  --bronze-mid: #7d6238;
+  --copper-mid: #8e5630;
+  --tungsten-hot: #f5b342;
+  --tungsten-bright: #ffe18f;
+  --bg-obsidian: #090806;
+}
+
+body[data-level="4"] {
+  --bronze-mid: #5b6d7c;
+  --bronze-light: #93b0c7;
+  --copper-mid: #6e5a44;
+  --tungsten-hot: #5eb8e8;
+  --tungsten-bright: #a6e3ff;
+  --bg-obsidian: #06090c;
+}
+
+body[data-level="5"] {
+  --bronze-mid: #8b3f22;
+  --copper-mid: #b53f1e;
+  --tungsten-hot: #ff5722;
+  --tungsten-bright: #ffab66;
+  --bg-obsidian: #0e0604;
+}
+
+body[data-level="6"] {
+  --bronze-mid: #a8742a;
+  --bronze-light: #f0c26b;
+  --copper-mid: #bf521e;
+  --tungsten-hot: #ff6e14;
+  --tungsten-bright: #ffd97a;
+  --bg-obsidian: #080403;
+}
+
+/* ============================================================================
    RESPONSIVE LAYOUT
    ============================================================================ */
 .valve-control.locked {
