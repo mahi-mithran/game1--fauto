@@ -1970,6 +1970,26 @@ kbd {
   color: var(--text-dim);
 }
 
+.hint-btn {
+  border-color: var(--warn-amber);
+  color: #ffe29e;
+  background: linear-gradient(180deg, #5e4214, #2f1f07);
+}
+
+.hint-btn:hover:not(:disabled) {
+  box-shadow: 0 0 14px rgba(245, 179, 66, 0.45);
+}
+
+.help-btn {
+  border-color: var(--cool-cyan);
+  color: #d6f5ff;
+  background: linear-gradient(180deg, #1b4456, #0d232e);
+}
+
+.help-btn:hover:not(:disabled) {
+  box-shadow: 0 0 14px rgba(143, 227, 255, 0.45);
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2259,7 +2279,27 @@ button:focus-visible,
     grid-template-columns: 1fr;
   }
 
-  .level-grid {
+  .hint-btn {
+  border-color: var(--warn-amber);
+  color: #ffe29e;
+  background: linear-gradient(180deg, #5e4214, #2f1f07);
+}
+
+.hint-btn:hover:not(:disabled) {
+  box-shadow: 0 0 14px rgba(245, 179, 66, 0.45);
+}
+
+.help-btn {
+  border-color: var(--cool-cyan);
+  color: #d6f5ff;
+  background: linear-gradient(180deg, #1b4456, #0d232e);
+}
+
+.help-btn:hover:not(:disabled) {
+  box-shadow: 0 0 14px rgba(143, 227, 255, 0.45);
+}
+
+.level-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 

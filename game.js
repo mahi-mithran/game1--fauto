@@ -149,6 +149,7 @@
     levelScores: loadLevelScores(),
     levelStartScore: 0,
     levelExactMatches: 0,
+    hintsLeft: 1,
     currentLevel: LEVELS[0],
     feedbackTimer: 0,
     streak: 1,
@@ -234,6 +235,7 @@
     hudTime: document.getElementById("hud-time"),
     hudStreak: document.getElementById("hud-streak"),
 
+    btnHint: document.getElementById("btn-hint"),
     btnMenu: document.getElementById("btn-menu"),
     btnLevels: document.getElementById("btn-levels"),
     btnClearSave: document.getElementById("btn-clear-save"),
@@ -686,6 +688,7 @@
     state.noMovesGrace = 0;
     state.levelStartScore = state.score;
     state.levelExactMatches = 0;
+    state.hintsLeft = Math.max(1, state.hintsLeft);
 
     state.valves.intake = lvl.startValves.intake;
     state.valves.chamber = lvl.startValves.chamber;
@@ -818,7 +821,29 @@
     }
   }
 
-  /* === MOVE BUDGET & CONSISTENT EXACT-MATCH REFUND RULE === */
+  /* === PER-LEVEL HINT REWARD SYSTEM === */
+  function useHint() {
+    if (state.mode !== Mode.PLAYING || !state.currentTray) return;
+    if (state.hintsLeft <= 0) {
+      showFeedback("No hints left — clear a level or hit Exact Match to earn +1 hint!", "warn");
+      return;
+    }
+    state.hintsLeft -= 1;
+    const calc = calculatePressureFromValves(state.valves);
+    const diff = state.currentTray.exactP - calc.totalPSI;
+    let tip = "";
+    if (diff === 0) {
+      tip = "HOLD! You are already at Exact " + state.currentTray.exactP + " PSI!";
+    } else if (diff > 0) {
+      tip = "Raise pressure +" + diff + " PSI (open Intake [Q] or Chamber [W]) → target " + state.currentTray.exactP + " PSI.";
+    } else {
+      tip = "Lower pressure " + diff + " PSI (open Bleed [E] or close Intake [A]) → target " + state.currentTray.exactP + " PSI.";
+    }
+    setAlert("HINT: " + tip, "warn");
+    showFeedback("HINT USED (" + state.hintsLeft + " left): " + tip, "good");
+    playTone(523.25, 659.25, 0.16, "sine", 0.06);
+    updateUI();
+  }
   function spendMove() {
     if (state.moveBudget <= 0) return true; // Unlimited mode
     if (state.movesLeft <= 0) return false;
@@ -1132,6 +1157,7 @@
     const exactBonus = state.levelExactMatches * 150;
     const levelEarned = (state.score - state.levelStartScore) + baseCompletion + anodeBonus + movesBonus + exactBonus;
     state.score += baseCompletion + anodeBonus + movesBonus + exactBonus;
+    state.hintsLeft = Math.min(5, state.hintsLeft + 1); // Reward +1 hint per cleared level
 
     state.clearedLevels[state.shift] = true;
     state.unlockedLevel = Math.max(state.unlockedLevel, Math.min(LEVELS.length, state.shift + 1));
@@ -1781,6 +1807,10 @@
     }
 
     dom.btnMute.textContent = "Sound: " + (state.muted ? "OFF" : "ON");
+    if (dom.btnHint) {
+      dom.btnHint.textContent = "Hint (" + state.hintsLeft + ")";
+      dom.btnHint.disabled = state.mode !== Mode.PLAYING || state.hintsLeft <= 0;
+    }
     const isPaused = state.mode === Mode.PAUSED;
     dom.btnPause.textContent = isPaused ? "Resume" : "Pause";
     dom.labStage.classList.toggle("paused", isPaused);
@@ -1822,6 +1852,9 @@
     window.addEventListener("resize", resizeCanvas);
 
     dom.overlayAction.addEventListener("click", handleOverlayAction);
+    if (dom.btnHint) {
+      dom.btnHint.addEventListener("click", useHint);
+    }
     dom.overlayMenuBtn.addEventListener("click", function () {
       openMainMenu("levels");
     });
@@ -1896,6 +1929,10 @@
         if (state.mode === Mode.PLAYING) ev.preventDefault();
       }
 
+      if (key === "h") {
+        useHint();
+        return;
+      }
       if (key === "p") {
         togglePause();
         return;
