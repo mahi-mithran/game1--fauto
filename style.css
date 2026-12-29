@@ -1683,6 +1683,32 @@ kbd {
     inset 0 1px 0 rgba(255, 224, 175, 0.35);
 }
 
+.overlay-card.fail-pressure {
+  border-color: var(--danger-red);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(239, 83, 60, 0.28) 0%, transparent 56%),
+    linear-gradient(180deg, #2b130f 0%, #140806 100%);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.94),
+    0 0 44px rgba(239, 83, 60, 0.36),
+    inset 0 1px 0 rgba(255, 190, 175, 0.3);
+}
+
+.overlay-card.fail-overheat {
+  border-color: var(--tungsten-hot);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 123, 28, 0.32) 0%, transparent 58%),
+    linear-gradient(180deg, #2d1609 0%, #140904 100%);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.94),
+    0 0 46px rgba(255, 118, 24, 0.42),
+    inset 0 1px 0 rgba(255, 212, 160, 0.34);
+}
+
+.score-row.fail-highlight strong {
+  color: #ff9c8a;
+}
+
 .overlay-kicker {
   font-size: 0.72rem;
   font-weight: 800;

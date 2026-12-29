@@ -305,6 +305,7 @@
     valBypass: document.getElementById("val-bypass"),
 
     overlay: document.getElementById("overlay"),
+    overlayCard: document.querySelector(".overlay-card"),
     overlayKicker: document.getElementById("overlay-kicker"),
     overlayTitle: document.getElementById("overlay-title"),
     overlayBody: document.getElementById("overlay-body"),
@@ -664,13 +665,27 @@
     startShift(1);
   }
 
-  function showOverlay(kicker, title, body, buttonLabel, showStats, showMenuBtn) {
+  function showOverlay(kicker, title, body, buttonLabel, showStats, showMenuBtn, cardClass, hideMenuPanels) {
     dom.overlayKicker.textContent = kicker;
     dom.overlayTitle.textContent = title;
     dom.overlayBody.textContent = body;
     dom.overlayAction.textContent = buttonLabel;
     dom.overlayStats.hidden = !showStats;
     dom.overlayMenuBtn.hidden = !showMenuBtn;
+    if (dom.overlayCard) {
+      dom.overlayCard.classList.remove("fail-pressure", "fail-overheat");
+      if (cardClass) dom.overlayCard.classList.add(cardClass);
+    }
+    if (dom.menuTabs && dom.panelLevels && dom.panelInstructions) {
+      const hideTabs = Boolean(hideMenuPanels);
+      dom.menuTabs.hidden = hideTabs;
+      if (hideTabs) {
+        dom.panelLevels.hidden = true;
+        dom.panelInstructions.hidden = true;
+      } else {
+        setMenuTab(dom.tabInstructions.classList.contains("active") ? "instructions" : "levels");
+      }
+    }
     if (showStats) {
       const totalCampaign = computeTotalCampaignScore();
       dom.ovScore.textContent = String(state.score);
@@ -950,7 +965,8 @@
     );
   }
 
-  function triggerGameOver(reasonTitle, reasonText) {
+  /* === OVERALL FAILURE SCREEN (PRESSURE / OVERHEATING / MOVES) === */
+  function triggerGameOver(reasonTitle, reasonText, failureKind) {
     state.mode = Mode.GAME_OVER;
     saveBestScore();
     dom.btnPause.disabled = true;
@@ -958,7 +974,57 @@
     dom.btnEject.disabled = true;
     triggerShake(0.5, 11);
     playTone(130, 42, 0.55, "sawtooth", 0.11);
-    showOverlay("CONTAINMENT LOST", reasonTitle, reasonText, "Retry Level " + state.shift, true, true);
+
+    const kind = failureKind || "pressure";
+    const intact = state.anodes.filter(function (a) { return !a.cracked; }).length;
+    let peakHeat = 0;
+    for (let i = 0; i < state.anodes.length; i++) {
+      if (state.anodes[i].heat > peakHeat) peakHeat = state.anodes[i].heat;
+    }
+    const peakTempC = Math.round(40 + peakHeat * 1.8);
+    const kicker =
+      kind === "overheat"
+        ? "THERMAL FAILURE // GLASS ANODES OVERHEATED"
+        : kind === "moves"
+          ? "BUDGET EXHAUSTED // OUT OF MOVES"
+          : "PRESSURE FAILURE // CONTAINMENT BREACHED";
+    const cardClass = kind === "overheat" ? "fail-overheat" : "fail-pressure";
+
+    showOverlay(
+      kicker,
+      reasonTitle,
+      reasonText,
+      "Retry Level " + state.shift,
+      true,
+      true,
+      cardClass,
+      true
+    );
+    renderScoreBreakdown([
+      {
+        label: "Chamber Pressure",
+        value: Math.round(state.chamberPressure) + " PSI (" + state.pressureStatus + ")",
+        cls: kind === "pressure" ? "fail-highlight" : ""
+      },
+      {
+        label: "Peak Anode Temp",
+        value: peakTempC + "°C (" + intact + "/3 intact)",
+        cls: kind === "overheat" ? "fail-highlight" : ""
+      },
+      {
+        label: "Time Survived",
+        value: formatTime(state.elapsed)
+      },
+      {
+        label: "Trays Sterilized",
+        value: state.trayIndex + " / " + state.traysInShift
+      },
+      {
+        label: "Level " + state.shift + " Failure — Score",
+        value: state.score + " pts",
+        cls: "total-row"
+      }
+    ]);
     setAlert(reasonTitle, "danger");
     updateUI();
   }
@@ -1173,7 +1239,8 @@
       if (state.ruptureRisk >= 100) {
         triggerGameOver(
           "Safe Pressure Limit Breached",
-          "Pressure remained TOO HIGH past the safe limit! Open Condenser Bleed [E] or Emergency Purge [Space] promptly."
+          "Pressure remained TOO HIGH past the safe limit! Open Condenser Bleed [E] or Emergency Purge [Space] promptly.",
+          "pressure"
         );
         return;
       }
@@ -1250,21 +1317,24 @@
     if (state.currentLevel.anodeMode === "strict" && remaining < 3) {
       triggerGameOver(
         "Glass Anode Overheated",
-        "Level 5 requires keeping ALL 3 glass anodes intact! Open Condenser Bleed [E] and pulse cooling jackets [1/2/3] earlier."
+        "Level 5 requires keeping ALL 3 glass anodes intact! Open Condenser Bleed [E] and pulse cooling jackets [1/2/3] earlier.",
+        "overheat"
       );
       return;
     }
     if (state.currentLevel.anodeMode === "finale" && remaining <= 1) {
       triggerGameOver(
         "Critical Anode Cascade",
-        "Two glass anodes overheated during the final autoclave test. Balance Bleed [E] and cool anodes [1/2/3] proactively!"
+        "Two glass anodes overheated during the final autoclave test. Balance Bleed [E] and cool anodes [1/2/3] proactively!",
+        "overheat"
       );
       return;
     }
     if (remaining === 0) {
       triggerGameOver(
         "Total Anode Failure",
-        "All three glass anodes overheated and shattered. Keep Condenser Bleed open or click anodes [1/2/3] to cool them!"
+        "All three glass anodes overheated and shattered. Keep Condenser Bleed open or click anodes [1/2/3] to cool them!",
+        "overheat"
       );
       return;
     }
@@ -1277,7 +1347,8 @@
         if (state.noMovesGrace >= 2.0) {
           triggerGameOver(
             "Move Budget Exhausted",
-            "You ran out of valve moves before sealing the remaining trays. Match the Exact PSI target to earn move refunds!"
+            "You ran out of valve moves before sealing the remaining trays. Match the Exact PSI target to earn move refunds!",
+            "moves"
           );
           return;
         }
