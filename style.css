@@ -1914,6 +1914,56 @@ kbd {
   color: var(--tungsten-bright);
 }
 
+.score-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bronze-mid);
+  background: rgba(11, 7, 4, 0.88);
+  box-shadow: var(--shadow-inset);
+  font-size: 0.76rem;
+  text-align: left;
+}
+
+.score-breakdown[hidden] {
+  display: none;
+}
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(255, 195, 128, 0.04);
+  color: var(--text-muted);
+}
+
+.score-row strong {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--tungsten-core);
+}
+
+.score-row.total-row {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--bronze-dark);
+  padding-top: 6px;
+  margin-top: 2px;
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.score-row.total-row strong {
+  color: #a9f7c4;
+  font-size: 0.92rem;
+}
+
+.score-row.done-lvl strong {
+  color: #a9f7c4;
+}
+
 .overlay-actions {
   display: flex;
   flex-wrap: wrap;

@@ -4,6 +4,7 @@
   /* === CONSTANTS & PERSISTENCE KEYS === */
   const STORAGE_KEY = "filament_autoclave_best_score_v1";
   const PROGRESS_KEY = "filament_autoclave_progress_v1";
+  const SCORES_KEY = "filament_autoclave_level_scores_v1";
 
   const Mode = Object.freeze({
     TITLE: "TITLE",
@@ -142,6 +143,9 @@
     score: 0,
     bestScore: loadBestScore(),
     clearedLevels: loadClearedLevels(),
+    levelScores: loadLevelScores(),
+    levelStartScore: 0,
+    levelExactMatches: 0,
     currentLevel: LEVELS[0],
     feedbackTimer: 0,
     streak: 1,
@@ -313,6 +317,7 @@
     ovScore: document.getElementById("ov-score"),
     ovShift: document.getElementById("ov-shift"),
     ovTrays: document.getElementById("ov-trays"),
+    scoreBreakdown: document.getElementById("score-breakdown"),
     overlayAction: document.getElementById("overlay-action"),
     overlayMenuBtn: document.getElementById("overlay-menu-btn"),
     feedbackToast: document.getElementById("feedback-toast")
@@ -402,9 +407,59 @@
   function saveProgress() {
     try {
       window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(state.clearedLevels));
+      window.localStorage.setItem(SCORES_KEY, JSON.stringify(state.levelScores));
+      window.localStorage.setItem(STORAGE_KEY, String(state.bestScore));
     } catch (err) {
       // Ignore storage errors in restricted contexts
     }
+  }
+
+  function loadLevelScores() {
+    try {
+      const raw = window.localStorage.getItem(SCORES_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function computeTotalCampaignScore() {
+    let total = 0;
+    for (let i = 0; i < LEVELS.length; i++) {
+      total += Number(state.levelScores[LEVELS[i].id]) || 0;
+    }
+    return total;
+  }
+
+  function computeCampaignRank(totalScore) {
+    const clearedCount = LEVELS.filter(function (l) {
+      return Boolean(state.clearedLevels[l.id]);
+    }).length;
+    if (clearedCount === LEVELS.length && totalScore >= 12000) return "S";
+    if (clearedCount >= 5 || totalScore >= 8000) return "A";
+    if (clearedCount >= 3 || totalScore >= 4000) return "B";
+    return "C";
+  }
+
+  function renderScoreBreakdown(rows) {
+    if (!dom.scoreBreakdown) return;
+    if (!rows || !rows.length) {
+      dom.scoreBreakdown.hidden = true;
+      dom.scoreBreakdown.innerHTML = "";
+      return;
+    }
+    dom.scoreBreakdown.innerHTML = rows
+      .map(function (r) {
+        return (
+          '<div class="score-row' + (r.cls ? " " + r.cls : "") + '">' +
+          "<span>" + r.label + "</span>" +
+          "<strong>" + r.value + "</strong>" +
+          "</div>"
+        );
+      })
+      .join("");
+    dom.scoreBreakdown.hidden = false;
   }
 
   function showFeedback(text, kind) {
@@ -486,10 +541,16 @@
       if (state.shift === lvl.id) btn.classList.add("current");
       if (!unlocked) btn.classList.add("locked");
       btn.disabled = !unlocked;
+      const bestLvlPts = Number(state.levelScores[lvl.id]) || 0;
+      const descText = !unlocked
+        ? "Complete Level " + (lvl.id - 1)
+        : bestLvlPts > 0
+          ? "Best: " + bestLvlPts + " pts"
+          : lvl.shortDesc;
       btn.innerHTML =
         '<span class="lvl-num">Level ' + lvl.id + (cleared ? " ✓" : unlocked ? "" : " 🔒") + "</span>" +
         '<span class="lvl-name">' + lvl.title + "</span>" +
-        '<span class="lvl-desc">' + (unlocked ? lvl.shortDesc : "Complete Level " + (lvl.id - 1)) + "</span>";
+        '<span class="lvl-desc">' + descText + "</span>";
       btn.addEventListener("click", (function (id) {
         return function () {
           if (!isLevelUnlocked(id)) {
@@ -559,6 +620,8 @@
     state.exactMatchAwarded = false;
     state.refundFlash = 0;
     state.noMovesGrace = 0;
+    state.levelStartScore = state.score;
+    state.levelExactMatches = 0;
 
     state.valves.intake = lvl.startValves.intake;
     state.valves.chamber = lvl.startValves.chamber;
@@ -605,9 +668,12 @@
     dom.overlayStats.hidden = !showStats;
     dom.overlayMenuBtn.hidden = !showMenuBtn;
     if (showStats) {
+      const totalCampaign = computeTotalCampaignScore();
       dom.ovScore.textContent = String(state.score);
-      dom.ovShift.textContent = state.shift + " / " + LEVELS.length;
-      dom.ovTrays.textContent = String(state.traysCompletedTotal);
+      dom.ovShift.textContent = String(totalCampaign);
+      dom.ovTrays.textContent = computeCampaignRank(totalCampaign);
+    } else {
+      renderScoreBreakdown([]);
     }
     renderLevelGrid();
     dom.overlay.classList.add("visible");
@@ -689,6 +755,7 @@
     // Consistent rule: exact match must match target PSI AND sit inside the defined SAFE range
     if (isSafe && rawValveP === state.currentTray.exactP) {
       state.exactMatchAwarded = true;
+      state.levelExactMatches += 1;
       state.refundFlash = 1.6;
       const refund = state.refundAmount;
       if (state.moveBudget > 0) {
@@ -885,11 +952,25 @@
     updateUI();
   }
 
+  /* === LEVEL COMPLETION SCORING & FINAL CAMPAIGN SUMMARY === */
   function triggerShiftClear() {
     const intact = state.anodes.filter(function (a) { return !a.cracked; }).length;
-    const shiftBonus = intact * 200 * state.shift;
-    state.score += shiftBonus;
+    const baseCompletion = 500 * state.shift;
+    const anodeBonus = intact * 200 * state.shift;
+    const movesBonus = state.moveBudget > 0 ? state.movesLeft * 45 : 0;
+    const exactBonus = state.levelExactMatches * 150;
+    const levelEarned = (state.score - state.levelStartScore) + baseCompletion + anodeBonus + movesBonus + exactBonus;
+    state.score += baseCompletion + anodeBonus + movesBonus + exactBonus;
+
     state.clearedLevels[state.shift] = true;
+    state.levelScores[state.shift] = Math.max(
+      Number(state.levelScores[state.shift]) || 0,
+      levelEarned
+    );
+    const totalCampaign = computeTotalCampaignScore();
+    if (totalCampaign > state.bestScore) {
+      state.bestScore = totalCampaign;
+    }
     saveProgress();
     saveBestScore();
     dom.btnPause.disabled = true;
@@ -899,27 +980,49 @@
 
     if (state.shift >= LEVELS.length) {
       state.mode = Mode.CAMPAIGN_CLEAR;
+      const rank = computeCampaignRank(totalCampaign);
+      const summaryRows = LEVELS.map(function (lvl) {
+        const pts = Number(state.levelScores[lvl.id]) || 0;
+        return {
+          label: "L" + lvl.id + " · " + lvl.title,
+          value: pts + " pts",
+          cls: state.clearedLevels[lvl.id] ? "done-lvl" : ""
+        };
+      });
+      summaryRows.push({
+        label: "FINAL CAMPAIGN SCORE (Rank " + rank + ")",
+        value: totalCampaign + " pts",
+        cls: "total-row"
+      });
       showOverlay(
-        "ALL 6 LEVELS MASTERED",
+        "ALL 6 LEVELS MASTERED // FINAL SCORE",
         "Autoclave Certified!",
-        "You mastered valves, sealed trays, safe pressure limits, exact-match move refunds, and anode cooling across the entire vacuum tube lab. Bonus: +" + shiftBonus + " pts!",
+        "Final Score: " + totalCampaign + " pts (Rank " + rank + "). Every vacuum tube tray sterilized and logged!",
         "Play Again (Level 1)",
         true,
         true
       );
-      setAlert("CAMPAIGN COMPLETE — MASTER OPERATOR!", "good");
+      renderScoreBreakdown(summaryRows);
+      setAlert("FINAL SCORE: " + totalCampaign + " PTS — RANK " + rank + "!", "good");
     } else {
       const nextLvl = LEVELS[state.shift];
       state.mode = Mode.SHIFT_CLEAR;
       showOverlay(
         "LEVEL " + state.shift + " COMPLETE",
         state.currentLevel.title + " Cleared!",
-        "Anodes intact: " + intact + " / 3. Bonus: +" + shiftBonus + " pts. Next: Level " + nextLvl.id + " — " + nextLvl.title + " (" + nextLvl.shortDesc + ").",
+        "Next: Level " + nextLvl.id + " — " + nextLvl.title + " (" + nextLvl.shortDesc + ").",
         "Start Level " + nextLvl.id,
         true,
         true
       );
-      setAlert("LEVEL " + state.shift + " CLEARED!", "good");
+      renderScoreBreakdown([
+        { label: "Completion Bonus", value: "+" + baseCompletion },
+        { label: "Anode Integrity (" + intact + "/3)", value: "+" + anodeBonus },
+        { label: "Moves Remaining", value: "+" + movesBonus },
+        { label: "Exact Match Bonus", value: "+" + exactBonus },
+        { label: "Level " + state.shift + " Score", value: levelEarned + " pts", cls: "total-row" }
+      ]);
+      setAlert("LEVEL " + state.shift + " CLEARED! +" + levelEarned + " PTS", "good");
     }
     updateUI();
   }
