@@ -39,6 +39,10 @@
           <strong id="hud-moves">14</strong>
         </div>
         <div class="hud-cell">
+          <span class="hud-label">Time</span>
+          <strong id="hud-time">00:00</strong>
+        </div>
+        <div class="hud-cell">
           <span class="hud-label">Streak</span>
           <strong id="hud-streak">x1</strong>
         </div>
@@ -412,6 +416,12 @@
             <button id="overlay-menu-btn" type="button" class="secondary-cta" hidden>Main Menu</button>
           </div>
         </div>
+      </div>
+
+      <!-- Pause Veil Banner -->
+      <div id="pause-banner" class="pause-banner" hidden aria-live="polite">
+        <span>SIMULATION PAUSED &mdash; TIME FROZEN</span>
+        <button id="btn-resume-inline" type="button" class="primary-cta">Resume Shift</button>
       </div>
 
       <!-- Inline Feedback Toast for Incorrect Actions / Refunds -->

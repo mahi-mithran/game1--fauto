@@ -228,6 +228,7 @@
     hudBest: document.getElementById("hud-best"),
     hudMovesCell: document.getElementById("hud-moves-cell"),
     hudMoves: document.getElementById("hud-moves"),
+    hudTime: document.getElementById("hud-time"),
     hudStreak: document.getElementById("hud-streak"),
 
     btnMenu: document.getElementById("btn-menu"),
@@ -320,6 +321,8 @@
     scoreBreakdown: document.getElementById("score-breakdown"),
     overlayAction: document.getElementById("overlay-action"),
     overlayMenuBtn: document.getElementById("overlay-menu-btn"),
+    pauseBanner: document.getElementById("pause-banner"),
+    btnResumeInline: document.getElementById("btn-resume-inline"),
     feedbackToast: document.getElementById("feedback-toast")
   };
 
@@ -633,6 +636,7 @@
     state.ruptureRisk = 0;
     state.purgeCooldown = 0;
     state.traySealed = true;
+    state.elapsed = 0;
 
     for (let i = 0; i < state.anodes.length; i++) {
       state.anodes[i].heat = lvl.anodeMode === "calm" ? 10 : lvl.anodeMode === "strict" ? 24 : 16;
@@ -1034,8 +1038,22 @@
     updateUI();
   }
 
+  function formatTime(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const mins = Math.floor(total / 60);
+    const secs = total % 60;
+    return String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+  }
+
   function stepSimulation(dt) {
-    state.elapsed += dt;
+    // Freeze game simulation AND timer completely when paused
+    if (state.mode === Mode.PAUSED) {
+      return;
+    }
+
+    if (state.mode === Mode.PLAYING) {
+      state.elapsed += dt;
+    }
 
     if (state.shakeTime > 0) {
       state.shakeTime = Math.max(0, state.shakeTime - dt);
@@ -1375,6 +1393,7 @@
     dom.hudTray.textContent = shownTray + " / " + state.traysInShift;
     dom.hudScore.textContent = String(state.score);
     dom.hudBest.textContent = String(state.bestScore);
+    dom.hudTime.textContent = formatTime(state.elapsed);
     dom.hudStreak.textContent = "x" + state.streak;
     if (state.moveBudget <= 0) {
       dom.hudMoves.textContent = "∞";
@@ -1563,10 +1582,10 @@
       const wrap = document.querySelector('.valve-control[data-valve="' + name + '"]');
       if (wrap) wrap.classList.toggle("locked", !unlocked);
       const wheel = document.getElementById("wheel-" + name);
-      if (wheel) wheel.disabled = !unlocked;
+      if (wheel) wheel.disabled = !unlocked || state.mode !== Mode.PLAYING;
       const steps = document.querySelectorAll('.step-btn[data-valve="' + name + '"]');
       for (let j = 0; j < steps.length; j++) {
-        steps[j].disabled = !unlocked;
+        steps[j].disabled = !unlocked || state.mode !== Mode.PLAYING;
       }
     }
     dom.valIntake.textContent = state.valves.intake + "%";
@@ -1586,7 +1605,12 @@
     }
 
     dom.btnMute.textContent = "Sound: " + (state.muted ? "OFF" : "ON");
-    dom.btnPause.textContent = state.mode === Mode.PAUSED ? "Resume" : "Pause";
+    const isPaused = state.mode === Mode.PAUSED;
+    dom.btnPause.textContent = isPaused ? "Resume" : "Pause";
+    dom.labStage.classList.toggle("paused", isPaused);
+    if (dom.pauseBanner) {
+      dom.pauseBanner.hidden = !isPaused || dom.overlay.classList.contains("visible");
+    }
   }
 
   function resizeCanvas() {
@@ -1638,6 +1662,9 @@
       openMainMenu("levels");
     });
     dom.btnPause.addEventListener("click", togglePause);
+    if (dom.btnResumeInline) {
+      dom.btnResumeInline.addEventListener("click", togglePause);
+    }
     dom.btnReset.addEventListener("click", function () {
       startShift(state.shift);
     });

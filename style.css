@@ -2045,6 +2045,41 @@ kbd {
   background: linear-gradient(180deg, #3b2615, #1e120a);
 }
 
+.lab-stage.paused *,
+.lab-stage.paused *::before,
+.lab-stage.paused *::after {
+  animation-play-state: paused !important;
+}
+
+.pause-banner {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(8, 5, 3, 0.68);
+  backdrop-filter: blur(3px);
+}
+
+.pause-banner[hidden] {
+  display: none;
+}
+
+.pause-banner span {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--bronze-light);
+  background: rgba(20, 12, 7, 0.94);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--tungsten-core);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85);
+}
+
 .feedback-toast {
   position: absolute;
   left: 50%;
