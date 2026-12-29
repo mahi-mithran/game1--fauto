@@ -2077,6 +2077,22 @@ body[data-level="6"] {
   --bg-obsidian: #080403;
 }
 
+.steam-vent,
+.dial-needle,
+.tray-assembly {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ============================================================================
    RESPONSIVE LAYOUT
    ============================================================================ */

@@ -1813,11 +1813,11 @@
     for (let i = 0; i < valveNames.length; i++) {
       const name = valveNames[i];
       const unlocked = isValveUnlocked(name);
-      const wrap = document.querySelector('.valve-control[data-valve="' + name + '"]');
+      const wrap = valveCache[name].wrap;
       if (wrap) wrap.classList.toggle("locked", !unlocked);
-      const wheel = document.getElementById("wheel-" + name);
+      const wheel = valveCache[name].wheel;
       if (wheel) wheel.disabled = !unlocked || state.mode !== Mode.PLAYING;
-      const steps = document.querySelectorAll('.step-btn[data-valve="' + name + '"]');
+      const steps = valveCache[name].steps;
       for (let j = 0; j < steps.length; j++) {
         steps[j].disabled = !unlocked || state.mode !== Mode.PLAYING;
       }
@@ -1960,8 +1960,9 @@
       });
     }
 
-    // Keyboard controls
+    // Keyboard controls (ignore repeated keydown events while held)
     window.addEventListener("keydown", function (ev) {
+      if (ev.repeat) return;
       const key = ev.key.toLowerCase();
       if (key === " " || key === "enter") {
         if (state.mode === Mode.PLAYING) ev.preventDefault();
@@ -2024,6 +2025,25 @@
       else if (key === "enter" && state.readyToEject) completeTray(true);
     });
   }
+
+  // Pre-cache valve DOM nodes once to avoid repeated querySelector calls per frame
+  const valveCache = {
+    intake: {
+      wrap: document.querySelector('.valve-control[data-valve="intake"]'),
+      wheel: document.getElementById("wheel-intake"),
+      steps: document.querySelectorAll('.step-btn[data-valve="intake"]')
+    },
+    chamber: {
+      wrap: document.querySelector('.valve-control[data-valve="chamber"]'),
+      wheel: document.getElementById("wheel-chamber"),
+      steps: document.querySelectorAll('.step-btn[data-valve="chamber"]')
+    },
+    bypass: {
+      wrap: document.querySelector('.valve-control[data-valve="bypass"]'),
+      wheel: document.getElementById("wheel-bypass"),
+      steps: document.querySelectorAll('.step-btn[data-valve="bypass"]')
+    }
+  };
 
   function loop(timestamp) {
     if (!state.lastTime) state.lastTime = timestamp;
