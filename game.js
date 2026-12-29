@@ -31,6 +31,14 @@
     streak: 1,
     muted: false,
 
+    // Move budget & exact match puzzle refund
+    moveBudget: 16, // 0 means unlimited
+    movesLeft: 16,
+    refundAmount: 2,
+    exactMatchAwarded: false,
+    refundFlash: 0,
+    noMovesGrace: 0,
+
     // Controls (0..100 in crisp 10% notches)
     valves: {
       intake: 40,
@@ -94,6 +102,8 @@
     hudTray: document.getElementById("hud-tray"),
     hudScore: document.getElementById("hud-score"),
     hudBest: document.getElementById("hud-best"),
+    hudMovesCell: document.getElementById("hud-moves-cell"),
+    hudMoves: document.getElementById("hud-moves"),
     hudStreak: document.getElementById("hud-streak"),
 
     btnMute: document.getElementById("btn-mute"),
@@ -113,6 +123,7 @@
     readoutBand: document.getElementById("readout-band"),
     bandTargetZone: document.getElementById("band-target-zone"),
     bandSweetZone: document.getElementById("band-sweet-zone"),
+    bandExactTick: document.getElementById("band-exact-tick"),
     bandMarker: document.getElementById("band-marker"),
     readoutTemp: document.getElementById("readout-temp"),
     barTemp: document.getElementById("bar-temp"),
@@ -124,6 +135,8 @@
     chamberStateTag: document.getElementById("chamber-state-tag"),
     pressureStatusPill: document.getElementById("pressure-status-pill"),
     readoutValveP: document.getElementById("readout-valve-p"),
+    exactChip: document.getElementById("exact-chip"),
+    readoutExact: document.getElementById("readout-exact"),
     readoutSeal: document.getElementById("readout-seal"),
     readoutTraysReq: document.getElementById("readout-trays-req"),
     trayAssembly: document.getElementById("tray-assembly"),
@@ -134,6 +147,8 @@
     barSterile: document.getElementById("bar-sterile"),
 
     anodesIntactTag: document.getElementById("anodes-intact-tag"),
+    thermalGuardBar: document.getElementById("thermal-guard-bar"),
+    readoutThermalGuard: document.getElementById("readout-thermal-guard"),
     anodeEls: [
       document.getElementById("anode-0"),
       document.getElementById("anode-1"),
@@ -264,10 +279,13 @@
     const minP = Math.round(clamp(base.minP + shrink * 0.4, 40, 72));
     const maxP = Math.round(clamp(base.maxP - shrink * 0.6, minP + 12, 86));
     const sweetCenter = (minP + maxP) * 0.5;
+    // Guarantee Exact Match PSI is an even integer (always reachable by +8/+4/-6 valve steps)
+    const exactP = Math.round(sweetCenter / 2) * 2;
     return {
       name: base.name,
       minP: minP,
       maxP: maxP,
+      exactP: clamp(exactP, minP + 2, maxP - 2),
       sweetMin: Math.round(sweetCenter - (maxP - minP) * 0.24),
       sweetMax: Math.round(sweetCenter + (maxP - minP) * 0.24),
       rate: base.rate * (1 + Math.min(0.35, (shift - 1) * 0.05)),
@@ -295,6 +313,8 @@
     state.sterileProgress = 0;
     state.readyToEject = false;
     state.ejectTimer = 0;
+    state.exactMatchAwarded = false;
+    state.refundFlash = 0;
     dom.trayName.textContent = state.currentTray.name;
     renderTrayVessels(state.currentTray);
     updateSafeArc();
@@ -324,6 +344,13 @@
     state.surgeWarning = 0;
     state.surgeTimer = Math.max(7.5, 13.5 - shiftNum * 1.1);
     state.driftTimer = Math.max(5.5, 10 - shiftNum * 0.8);
+
+    state.moveBudget = Math.max(10, 18 - shiftNum);
+    state.movesLeft = state.moveBudget;
+    state.refundAmount = 2;
+    state.exactMatchAwarded = false;
+    state.refundFlash = 0;
+    state.noMovesGrace = 0;
 
     state.valves.intake = 40;
     state.valves.chamber = 40;
@@ -416,25 +443,78 @@
     }
   }
 
+  function spendMove() {
+    if (state.moveBudget <= 0) return true; // Unlimited mode
+    if (state.movesLeft <= 0) return false;
+    state.movesLeft -= 1;
+    state.noMovesGrace = 0;
+    return true;
+  }
+
+  function checkExactMatchRefund() {
+    if (!state.currentTray || state.exactMatchAwarded || state.swappingTray) return false;
+    const rawValveP = computeValvePressure();
+    if (rawValveP === state.currentTray.exactP) {
+      state.exactMatchAwarded = true;
+      state.refundFlash = 1.6;
+      const refund = state.refundAmount;
+      if (state.moveBudget > 0) {
+        state.movesLeft += refund;
+      }
+      state.score += 120 * state.streak;
+      saveBestScore();
+
+      const rect = dom.chamberWindow.getBoundingClientRect();
+      const stageRect = dom.labStage.getBoundingClientRect();
+      spawnSparks(
+        rect.left - stageRect.left + rect.width * 0.5,
+        rect.top - stageRect.top + rect.height * 0.35,
+        18
+      );
+      playTone(659.25, 987.77, 0.22, "triangle", 0.08);
+      setAlert(
+        state.moveBudget > 0
+          ? "EXACT MATCH " + state.currentTray.exactP + " PSI! +" + refund + " MOVES REFUNDED"
+          : "EXACT MATCH " + state.currentTray.exactP + " PSI! +BONUS",
+        "good"
+      );
+      return true;
+    }
+    return false;
+  }
+
   function adjustValve(name, delta) {
     if (state.mode !== Mode.PLAYING) return;
     const prev = state.valves[name];
-    state.valves[name] = clamp(Math.round(prev + delta), 0, 100);
-    if (state.valves[name] !== prev) {
-      playTone(delta > 0 ? 180 : 140, delta > 0 ? 230 : 110, 0.06, "square", 0.035);
-      if (name === "bypass" && state.valves.bypass > 50) {
-        const w = dom.labStage.clientWidth;
-        const h = dom.labStage.clientHeight;
-        spawnSteamPlume(w * 0.86, h * 0.14, 4, 1.15);
-      }
+    const next = clamp(Math.round(prev + delta), 0, 100);
+    if (next === prev) return;
+    if (!spendMove()) {
+      setAlert("OUT OF MOVES — HIT EXACT MATCH OR WAIT IF SAFE!", "danger");
+      playTone(130, 90, 0.14, "sawtooth", 0.06);
       updateUI();
+      return;
     }
+    state.valves[name] = next;
+    state.valveTargetPressure = computeValvePressure();
+    playTone(delta > 0 ? 180 : 140, delta > 0 ? 230 : 110, 0.06, "square", 0.035);
+    if (name === "bypass" && state.valves.bypass > 50) {
+      const w = dom.labStage.clientWidth;
+      const h = dom.labStage.clientHeight;
+      spawnSteamPlume(w * 0.86, h * 0.14, 4, 1.15);
+    }
+    checkExactMatchRefund();
+    updateUI();
   }
 
   function coolAnode(index) {
     if (state.mode !== Mode.PLAYING) return;
     const anode = state.anodes[index];
     if (!anode || anode.cracked || anode.cooldown > 0) return;
+    if (!spendMove()) {
+      setAlert("OUT OF MOVES — CANNOT PULSE COOLING JACKET!", "danger");
+      updateUI();
+      return;
+    }
 
     anode.heat = Math.max(0, anode.heat - 26);
     anode.cooldown = 1.6;
@@ -576,6 +656,9 @@
     }
     if (state.purgeCooldown > 0) {
       state.purgeCooldown = Math.max(0, state.purgeCooldown - dt);
+    }
+    if (state.refundFlash > 0) {
+      state.refundFlash = Math.max(0, state.refundFlash - dt);
     }
 
     // Update particles regardless of mode so idle steam feels alive
@@ -755,6 +838,25 @@
       return;
     }
 
+    // Check Out of Moves stall condition (allow tray to finish if already SAFE or valveTarget is SAFE)
+    if (state.moveBudget > 0 && state.movesLeft === 0 && !state.swappingTray && !state.readyToEject) {
+      const targetSafe = classifyPressure(state.valveTargetPressure, tray) === "SAFE";
+      if (!state.inBand && !targetSafe) {
+        state.noMovesGrace += dt;
+        if (state.noMovesGrace >= 2.0) {
+          triggerGameOver(
+            "Move Budget Exhausted",
+            "You ran out of valve moves before sealing the remaining trays. Match the Exact PSI target to earn move refunds!"
+          );
+          return;
+        }
+      } else {
+        state.noMovesGrace = 0;
+      }
+    } else {
+      state.noMovesGrace = 0;
+    }
+
     // Dynamic ambient steam emission based on pressure & bypass
     state.steamSpawnAccum += dt * (1 + bypass * 2.4 + (state.surgeActive ? 2 : 0));
     if (state.steamSpawnAccum > 0.22) {
@@ -861,6 +963,15 @@
     dom.hudScore.textContent = String(state.score);
     dom.hudBest.textContent = String(state.bestScore);
     dom.hudStreak.textContent = "x" + state.streak;
+    if (state.moveBudget <= 0) {
+      dom.hudMoves.textContent = "∞";
+      dom.hudMovesCell.className = "hud-cell";
+    } else {
+      dom.hudMoves.textContent = String(state.movesLeft);
+      dom.hudMovesCell.className =
+        "hud-cell" +
+        (state.movesLeft <= 2 ? " moves-crit" : state.movesLeft <= 5 ? " moves-low" : "");
+    }
 
     // Alert banner
     dom.alertText.textContent = state.alertText;
@@ -883,6 +994,11 @@
       dom.bandTargetZone.style.width = ((state.currentTray.maxP - state.currentTray.minP) / 120) * 100 + "%";
       dom.bandSweetZone.style.left = (state.currentTray.sweetMin / 120) * 100 + "%";
       dom.bandSweetZone.style.width = ((state.currentTray.sweetMax - state.currentTray.sweetMin) / 120) * 100 + "%";
+      dom.bandExactTick.style.left = (state.currentTray.exactP / 120) * 100 + "%";
+      dom.readoutExact.textContent = state.exactMatchAwarded
+        ? "MATCHED!"
+        : state.currentTray.exactP + " PSI (+" + state.refundAmount + ")";
+      dom.exactChip.classList.toggle("matched", state.exactMatchAwarded || state.refundFlash > 0);
     }
     dom.bandMarker.style.left = clamp((state.chamberPressure / 120) * 100, 0, 100) + "%";
 
@@ -964,10 +1080,14 @@
 
     // Anodes
     let intact = 0;
+    let maxAnodeHeat = 0;
     for (let i = 0; i < state.anodes.length; i++) {
       const a = state.anodes[i];
       const el = dom.anodeEls[i];
-      if (!a.cracked) intact += 1;
+      if (!a.cracked) {
+        intact += 1;
+        if (a.heat > maxAnodeHeat) maxAnodeHeat = a.heat;
+      }
       el.classList.toggle("cracked", a.cracked);
       el.classList.toggle("hot", !a.cracked && a.heat >= 70);
       el.classList.toggle("cooling", a.coolFlash > 0);
@@ -977,6 +1097,16 @@
       el.disabled = a.cracked || state.mode !== Mode.PLAYING;
     }
     dom.anodesIntactTag.textContent = intact + " / 3";
+    if (maxAnodeHeat >= 78) {
+      dom.readoutThermalGuard.textContent = "CRITICAL";
+      dom.thermalGuardBar.className = "thermal-guard-bar crit";
+    } else if (maxAnodeHeat >= 52) {
+      dom.readoutThermalGuard.textContent = "WARNING";
+      dom.thermalGuardBar.className = "thermal-guard-bar warn";
+    } else {
+      dom.readoutThermalGuard.textContent = "NOMINAL";
+      dom.thermalGuardBar.className = "thermal-guard-bar";
+    }
 
     // Valves rotation
     dom.valIntake.textContent = state.valves.intake + "%";

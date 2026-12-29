@@ -893,8 +893,85 @@ kbd {
 
 .autoclave-status-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.exact-chip {
+  border-color: var(--bronze-light);
+  transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.exact-chip strong {
+  color: #ffe399;
+}
+
+.exact-chip.matched {
+  border-color: #ffe48f;
+  background: linear-gradient(180deg, #4b340e, #241806);
+  box-shadow: 0 0 18px rgba(255, 212, 92, 0.55), var(--shadow-inset);
+  transform: scale(1.03);
+}
+
+.band-exact-tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  background: #ffe999;
+  box-shadow: 0 0 9px rgba(255, 226, 120, 0.95);
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+.hud-cell.moves-low strong {
+  color: var(--warn-amber);
+}
+
+.hud-cell.moves-crit {
+  border-color: var(--danger-red);
+  box-shadow: 0 0 14px rgba(239, 83, 60, 0.45), inset 0 2px 6px rgba(0, 0, 0, 0.9);
+  animation: danger-pulse 0.7s infinite alternate;
+}
+
+.hud-cell.moves-crit strong {
+  color: #ff9c8a;
+}
+
+.thermal-guard-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--bronze-dark);
+  background: linear-gradient(180deg, #120c08, #1c130d);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.thermal-guard-bar strong {
+  color: #a9f7c4;
+}
+
+.thermal-guard-bar.warn {
+  border-color: var(--warn-amber);
+}
+
+.thermal-guard-bar.warn strong {
+  color: #ffd57e;
+}
+
+.thermal-guard-bar.crit {
+  border-color: var(--danger-red);
+  box-shadow: 0 0 14px rgba(239, 83, 60, 0.4);
+  animation: danger-pulse 0.65s infinite alternate;
+}
+
+.thermal-guard-bar.crit strong {
+  color: #ff9c8a;
 }
 
 .status-chip {

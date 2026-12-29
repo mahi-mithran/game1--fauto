@@ -34,6 +34,10 @@
           <span class="hud-label">Best</span>
           <strong id="hud-best">0</strong>
         </div>
+        <div class="hud-cell" id="hud-moves-cell">
+          <span class="hud-label">Moves</span>
+          <strong id="hud-moves">14</strong>
+        </div>
         <div class="hud-cell">
           <span class="hud-label">Streak</span>
           <strong id="hud-streak">x1</strong>
@@ -117,6 +121,7 @@
             <div class="band-bar" aria-label="Target pressure band indicator">
               <div id="band-target-zone" class="band-target-zone"></div>
               <div id="band-sweet-zone" class="band-sweet-zone"></div>
+              <div id="band-exact-tick" class="band-exact-tick" title="Exact Match Move Refund"></div>
               <div id="band-danger-zone" class="band-danger-zone"></div>
               <div id="band-marker" class="band-marker"></div>
             </div>
@@ -163,6 +168,10 @@
               <div class="status-chip">
                 <span class="chip-label">Valve Pressure</span>
                 <strong id="readout-valve-p">56 PSI</strong>
+              </div>
+              <div class="status-chip exact-chip" id="exact-chip">
+                <span class="chip-label">Exact Match</span>
+                <strong id="readout-exact">64 PSI (+2)</strong>
               </div>
               <div class="status-chip">
                 <span class="chip-label">Tray Lock</span>
@@ -225,6 +234,10 @@
           <div class="chamber-header">
             <h2 class="panel-title">Glass Anodes</h2>
             <span id="anodes-intact-tag" class="state-tag">3 / 3</span>
+          </div>
+          <div class="thermal-guard-bar" id="thermal-guard-bar">
+            <span>Thermal Guard</span>
+            <strong id="readout-thermal-guard">NOMINAL</strong>
           </div>
           <p class="panel-hint">Click a tube or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to pulse its cooling jacket.</p>
 
