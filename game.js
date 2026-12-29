@@ -1,7 +1,9 @@
 (function () {
   "use strict";
 
+  /* === CONSTANTS & PERSISTENCE KEYS === */
   const STORAGE_KEY = "filament_autoclave_best_score_v1";
+  const PROGRESS_KEY = "filament_autoclave_progress_v1";
 
   const Mode = Object.freeze({
     TITLE: "TITLE",
@@ -139,8 +141,9 @@
     traysCompletedTotal: 0,
     score: 0,
     bestScore: loadBestScore(),
-    clearedLevels: {},
+    clearedLevels: loadClearedLevels(),
     currentLevel: LEVELS[0],
+    feedbackTimer: 0,
     streak: 1,
     muted: false,
 
@@ -219,6 +222,7 @@
     hudMoves: document.getElementById("hud-moves"),
     hudStreak: document.getElementById("hud-streak"),
 
+    btnMenu: document.getElementById("btn-menu"),
     btnLevels: document.getElementById("btn-levels"),
     btnMute: document.getElementById("btn-mute"),
     btnPause: document.getElementById("btn-pause"),
@@ -290,12 +294,19 @@
     overlayKicker: document.getElementById("overlay-kicker"),
     overlayTitle: document.getElementById("overlay-title"),
     overlayBody: document.getElementById("overlay-body"),
+    menuTabs: document.getElementById("menu-tabs"),
+    tabLevels: document.getElementById("tab-levels"),
+    tabInstructions: document.getElementById("tab-instructions"),
+    panelLevels: document.getElementById("panel-levels"),
+    panelInstructions: document.getElementById("panel-instructions"),
     levelGrid: document.getElementById("level-grid"),
     overlayStats: document.getElementById("overlay-stats"),
     ovScore: document.getElementById("ov-score"),
     ovShift: document.getElementById("ov-shift"),
     ovTrays: document.getElementById("ov-trays"),
-    overlayAction: document.getElementById("overlay-action")
+    overlayAction: document.getElementById("overlay-action"),
+    overlayMenuBtn: document.getElementById("overlay-menu-btn"),
+    feedbackToast: document.getElementById("feedback-toast")
   };
 
   const ctx = dom.canvas.getContext("2d");
@@ -359,6 +370,7 @@
     source.start(now);
   }
 
+  /* === PERSISTENCE HELPERS (LOCAL STORAGE) === */
   function loadBestScore() {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -366,6 +378,47 @@
     } catch (err) {
       return 0;
     }
+  }
+
+  function loadClearedLevels() {
+    try {
+      const raw = window.localStorage.getItem(PROGRESS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(PROGRESS_KEY, JSON.stringify(state.clearedLevels));
+    } catch (err) {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+
+  function showFeedback(text, kind) {
+    if (!dom.feedbackToast) return;
+    dom.feedbackToast.textContent = text;
+    dom.feedbackToast.className = "feedback-toast show" + (kind ? " " + kind : "");
+    state.feedbackTimer = 2.1;
+  }
+
+  function setMenuTab(tabName) {
+    const showLevels = tabName === "levels";
+    dom.tabLevels.classList.toggle("active", showLevels);
+    dom.tabLevels.setAttribute("aria-selected", String(showLevels));
+    dom.tabInstructions.classList.toggle("active", !showLevels);
+    dom.tabInstructions.setAttribute("aria-selected", String(!showLevels));
+    dom.panelLevels.hidden = !showLevels;
+    dom.panelInstructions.hidden = showLevels;
+  }
+
+  function isLevelUnlocked(levelId) {
+    if (levelId === 1) return true;
+    // Allow replaying any completed level OR advancing to the level after a completed one
+    return Boolean(state.clearedLevels[levelId] || state.clearedLevels[levelId - 1]);
   }
 
   function saveBestScore() {
@@ -415,17 +468,25 @@
     dom.levelGrid.innerHTML = "";
     for (let i = 0; i < LEVELS.length; i++) {
       const lvl = LEVELS[i];
+      const unlocked = isLevelUnlocked(lvl.id);
+      const cleared = Boolean(state.clearedLevels[lvl.id]);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "level-btn";
-      if (state.clearedLevels[lvl.id]) btn.classList.add("cleared");
+      if (cleared) btn.classList.add("cleared");
       if (state.shift === lvl.id) btn.classList.add("current");
+      if (!unlocked) btn.classList.add("locked");
+      btn.disabled = !unlocked;
       btn.innerHTML =
-        '<span class="lvl-num">Level ' + lvl.id + (state.clearedLevels[lvl.id] ? " ✓" : "") + "</span>" +
+        '<span class="lvl-num">Level ' + lvl.id + (cleared ? " ✓" : unlocked ? "" : " 🔒") + "</span>" +
         '<span class="lvl-name">' + lvl.title + "</span>" +
-        '<span class="lvl-desc">' + lvl.shortDesc + "</span>";
+        '<span class="lvl-desc">' + (unlocked ? lvl.shortDesc : "Complete Level " + (lvl.id - 1)) + "</span>";
       btn.addEventListener("click", (function (id) {
         return function () {
+          if (!isLevelUnlocked(id)) {
+            showFeedback("Complete Level " + (id - 1) + " first!", "warn");
+            return;
+          }
           ensureAudio();
           startShift(id);
         };
@@ -527,12 +588,13 @@
     startShift(1);
   }
 
-  function showOverlay(kicker, title, body, buttonLabel, showStats) {
+  function showOverlay(kicker, title, body, buttonLabel, showStats, showMenuBtn) {
     dom.overlayKicker.textContent = kicker;
     dom.overlayTitle.textContent = title;
     dom.overlayBody.textContent = body;
     dom.overlayAction.textContent = buttonLabel;
     dom.overlayStats.hidden = !showStats;
+    dom.overlayMenuBtn.hidden = !showMenuBtn;
     if (showStats) {
       dom.ovScore.textContent = String(state.score);
       dom.ovShift.textContent = state.shift + " / " + LEVELS.length;
@@ -540,6 +602,22 @@
     }
     renderLevelGrid();
     dom.overlay.classList.add("visible");
+  }
+
+  function openMainMenu(tab) {
+    if (state.mode === Mode.PLAYING) {
+      state.mode = Mode.PAUSED;
+    }
+    setMenuTab(tab || "levels");
+    showOverlay(
+      "VACUUM TUBE LABORATORY // MAIN MENU",
+      "Filament Autoclave",
+      "Select Level 1 or any completed level, review the laboratory instructions, or launch your next shift.",
+      state.mode === Mode.PAUSED ? "Resume Level " + state.shift : "Start Game",
+      false,
+      false
+    );
+    updateUI();
   }
 
   function hideOverlay() {
@@ -586,6 +664,7 @@
     }
   }
 
+  /* === MOVE BUDGET & CONSISTENT EXACT-MATCH REFUND RULE === */
   function spendMove() {
     if (state.moveBudget <= 0) return true; // Unlimited mode
     if (state.movesLeft <= 0) return false;
@@ -597,7 +676,9 @@
   function checkExactMatchRefund() {
     if (!state.currentTray || state.exactMatchAwarded || state.swappingTray) return false;
     const rawValveP = computeValvePressure();
-    if (rawValveP === state.currentTray.exactP) {
+    const isSafe = classifyPressure(rawValveP, state.currentTray) === "SAFE";
+    // Consistent rule: exact match must match target PSI AND sit inside the defined SAFE range
+    if (isSafe && rawValveP === state.currentTray.exactP) {
       state.exactMatchAwarded = true;
       state.refundFlash = 1.6;
       const refund = state.refundAmount;
@@ -615,12 +696,12 @@
         18
       );
       playTone(659.25, 987.77, 0.22, "triangle", 0.08);
-      setAlert(
+      const msg =
         state.moveBudget > 0
           ? "EXACT MATCH " + state.currentTray.exactP + " PSI! +" + refund + " MOVES REFUNDED"
-          : "EXACT MATCH " + state.currentTray.exactP + " PSI! +BONUS",
-        "good"
-      );
+          : "EXACT MATCH " + state.currentTray.exactP + " PSI! +BONUS";
+      setAlert(msg, "good");
+      showFeedback(msg, "good");
       return true;
     }
     return false;
@@ -629,15 +710,22 @@
   function adjustValve(name, delta) {
     if (state.mode !== Mode.PLAYING) return;
     if (!isValveUnlocked(name)) {
-      setAlert(name.toUpperCase() + " VALVE LOCKED ON LEVEL " + state.shift, "warn");
+      const msg = name.toUpperCase() + " valve is locked on Level " + state.shift;
+      setAlert(msg, "warn");
+      showFeedback(msg, "warn");
       playTone(110, 95, 0.08, "square", 0.04);
       updateUI();
       return;
     }
     const prev = state.valves[name];
     const next = clamp(Math.round(prev + delta), 0, 100);
-    if (next === prev) return;
+    if (next === prev) {
+      showFeedback(name.toUpperCase() + " already at " + next + "% limit", "warn");
+      playTone(120, 100, 0.07, "square", 0.03);
+      return;
+    }
     if (!spendMove()) {
+      showFeedback("MOVE RUNOUT — match SAFE/EXACT or reset level!", "error");
       setAlert("OUT OF MOVES — HIT EXACT MATCH OR WAIT IF SAFE!", "danger");
       playTone(130, 90, 0.14, "sawtooth", 0.06);
       updateUI();
@@ -651,15 +739,30 @@
       const h = dom.labStage.clientHeight;
       spawnSteamPlume(w * 0.86, h * 0.14, 4, 1.15);
     }
-    checkExactMatchRefund();
+    if (!checkExactMatchRefund()) {
+      const status = classifyPressure(state.valveTargetPressure, state.currentTray);
+      if (status === "TOO HIGH") {
+        showFeedback("Pressure TOO HIGH (" + state.valveTargetPressure + " PSI) — bleed steam!", "error");
+      }
+    }
     updateUI();
   }
 
   function coolAnode(index) {
     if (state.mode !== Mode.PLAYING) return;
     const anode = state.anodes[index];
-    if (!anode || anode.cracked || anode.cooldown > 0) return;
+    if (!anode) return;
+    if (anode.cracked) {
+      showFeedback("Anode AN-" + (index + 1) + " is already shattered!", "error");
+      playTone(110, 80, 0.09, "sawtooth", 0.04);
+      return;
+    }
+    if (anode.cooldown > 0) {
+      showFeedback("AN-" + (index + 1) + " cooling jacket recharging...", "warn");
+      return;
+    }
     if (!spendMove()) {
+      showFeedback("MOVE RUNOUT — cannot pulse cooling jacket!", "error");
       setAlert("OUT OF MOVES — CANNOT PULSE COOLING JACKET!", "danger");
       updateUI();
       return;
@@ -768,7 +871,7 @@
     dom.btnEject.disabled = true;
     triggerShake(0.5, 11);
     playTone(130, 42, 0.55, "sawtooth", 0.11);
-    showOverlay("CONTAINMENT LOST", reasonTitle, reasonText, "Restart Shift 1", true);
+    showOverlay("CONTAINMENT LOST", reasonTitle, reasonText, "Retry Level " + state.shift, true, true);
     setAlert(reasonTitle, "danger");
     updateUI();
   }
@@ -778,6 +881,7 @@
     const shiftBonus = intact * 200 * state.shift;
     state.score += shiftBonus;
     state.clearedLevels[state.shift] = true;
+    saveProgress();
     saveBestScore();
     dom.btnPause.disabled = true;
     dom.btnPurge.disabled = true;
@@ -791,6 +895,7 @@
         "Autoclave Certified!",
         "You mastered valves, sealed trays, safe pressure limits, exact-match move refunds, and anode cooling across the entire vacuum tube lab. Bonus: +" + shiftBonus + " pts!",
         "Play Again (Level 1)",
+        true,
         true
       );
       setAlert("CAMPAIGN COMPLETE — MASTER OPERATOR!", "good");
@@ -802,6 +907,7 @@
         state.currentLevel.title + " Cleared!",
         "Anodes intact: " + intact + " / 3. Bonus: +" + shiftBonus + " pts. Next: Level " + nextLvl.id + " — " + nextLvl.title + " (" + nextLvl.shortDesc + ").",
         "Start Level " + nextLvl.id,
+        true,
         true
       );
       setAlert("LEVEL " + state.shift + " CLEARED!", "good");
@@ -823,6 +929,12 @@
     }
     if (state.refundFlash > 0) {
       state.refundFlash = Math.max(0, state.refundFlash - dt);
+    }
+    if (state.feedbackTimer > 0) {
+      state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+      if (state.feedbackTimer === 0 && dom.feedbackToast) {
+        dom.feedbackToast.classList.remove("show");
+      }
     }
 
     // Update particles regardless of mode so idle steam feels alive
@@ -1357,16 +1469,20 @@
     window.addEventListener("resize", resizeCanvas);
 
     dom.overlayAction.addEventListener("click", handleOverlayAction);
+    dom.overlayMenuBtn.addEventListener("click", function () {
+      openMainMenu("levels");
+    });
+    dom.btnMenu.addEventListener("click", function () {
+      openMainMenu("levels");
+    });
+    dom.tabLevels.addEventListener("click", function () {
+      setMenuTab("levels");
+    });
+    dom.tabInstructions.addEventListener("click", function () {
+      setMenuTab("instructions");
+    });
     dom.btnLevels.addEventListener("click", function () {
-      if (state.mode === Mode.PLAYING) state.mode = Mode.PAUSED;
-      showOverlay(
-        "6-LEVEL LABORATORY CAMPAIGN",
-        "Select Level",
-        "Choose any level to practice specific autoclave mechanics or continue from Level " + state.shift + ".",
-        "Resume Level " + state.shift,
-        false
-      );
-      updateUI();
+      openMainMenu("levels");
     });
     dom.btnPause.addEventListener("click", togglePause);
     dom.btnReset.addEventListener("click", function () {
@@ -1374,8 +1490,11 @@
     });
     dom.btnPurge.addEventListener("click", emergencyPurge);
     dom.btnEject.addEventListener("click", function () {
-      if (state.readyToEject && state.mode === Mode.PLAYING) {
+      if (state.mode !== Mode.PLAYING) return;
+      if (state.readyToEject) {
         completeTray(true);
+      } else {
+        showFeedback("Tray not sterilized yet (" + Math.round(state.sterileProgress) + "% / 100%)", "warn");
       }
     });
 

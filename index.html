@@ -45,6 +45,7 @@
       </div>
 
       <div class="header-controls">
+        <button id="btn-menu" type="button" class="ctrl-btn" title="Open Main Menu">Menu</button>
         <button id="btn-levels" type="button" class="ctrl-btn" title="Choose Level 1-6">Levels</button>
         <button id="btn-mute" type="button" class="ctrl-btn" title="Toggle Audio">Sound: ON</button>
         <button id="btn-pause" type="button" class="ctrl-btn" disabled>Pause</button>
@@ -357,27 +358,52 @@
         </div>
       </section>
 
-      <!-- Title / Shift / Game Over Overlay -->
+      <!-- Main Menu / Level Select / Instructions / Results Overlay -->
       <div id="overlay" class="overlay visible" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
         <div class="overlay-card">
           <p class="overlay-kicker" id="overlay-kicker">VACUUM TUBE LABORATORY // UNIT 07</p>
           <h2 id="overlay-title">Filament Autoclave</h2>
           <p id="overlay-body">
-            Balance the three steam valves to hold chamber pressure inside the target band and sterilize every tray of vacuum glassware. Watch the three fragile glass anodes &mdash; bleed excess steam or pulse their cooling jackets before they shatter!
+            Balance the three steam valves to hold chamber pressure inside the SAFE band and sterilize every sealed tray while protecting the glowing glass anodes.
           </p>
-          <ul class="overlay-tips">
-            <li><kbd>Q/A</kbd> Intake &middot; <kbd>W/S</kbd> Chamber &middot; <kbd>E/D</kbd> Bleed</li>
-            <li><kbd>1/2/3</kbd> Cool Anode &middot; <kbd>Space</kbd> Emergency Purge &middot; <kbd>Enter</kbd> Seal &amp; Eject</li>
-          </ul>
-          <div id="level-grid" class="level-grid" aria-label="Select level"></div>
+
+          <!-- Main Menu Tabs -->
+          <div class="menu-tabs" id="menu-tabs" role="tablist" aria-label="Menu sections">
+            <button type="button" class="tab-btn active" id="tab-levels" role="tab" aria-selected="true">Levels</button>
+            <button type="button" class="tab-btn" id="tab-instructions" role="tab" aria-selected="false">Instructions</button>
+          </div>
+
+          <div id="panel-levels" class="menu-panel active" role="tabpanel">
+            <div id="level-grid" class="level-grid" aria-label="Select level"></div>
+            <p class="unlock-note">Complete a level to unlock the next. Completed levels stay selectable for replay.</p>
+          </div>
+
+          <div id="panel-instructions" class="menu-panel" role="tabpanel" hidden>
+            <ul class="instructions-list">
+              <li><strong>Valves:</strong> Operate Intake (<kbd>Q/A</kbd> +8 PSI), Chamber (<kbd>W/S</kbd> +4 PSI), and Bleed (<kbd>E/D</kbd> &minus;6 PSI).</li>
+              <li><strong>Pressure Status:</strong> Keep the gauge inside <strong>SAFE</strong> (avoid <strong>LOW</strong> and <strong>TOO HIGH</strong>).</li>
+              <li><strong>Sealed Trays:</strong> Hold SAFE pressure until sterilization hits 100%, then press <kbd>Enter</kbd> to seal &amp; eject.</li>
+              <li><strong>Move Budget &amp; Refund:</strong> Each valve/cooling action costs 1 move. Hit the <strong>EXACT PSI</strong> inside the SAFE band to refund moves!</li>
+              <li><strong>Glass Anodes:</strong> Monitor heat; click a tube or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to cool it before it overheats.</li>
+              <li><strong>Emergency Purge:</strong> Press <kbd>Space</kbd> to dump steam rapidly when pressure spikes.</li>
+            </ul>
+          </div>
+
           <div class="overlay-stats" id="overlay-stats" hidden>
-            <div><span>Final Score</span><strong id="ov-score">0</strong></div>
+            <div><span>Level Score</span><strong id="ov-score">0</strong></div>
             <div><span>Level Reached</span><strong id="ov-shift">1</strong></div>
             <div><span>Trays Sterilized</span><strong id="ov-trays">0</strong></div>
           </div>
-          <button id="overlay-action" type="button" class="primary-cta">Start Level 1</button>
+
+          <div class="overlay-actions">
+            <button id="overlay-action" type="button" class="primary-cta">Start Game</button>
+            <button id="overlay-menu-btn" type="button" class="secondary-cta" hidden>Main Menu</button>
+          </div>
         </div>
       </div>
+
+      <!-- Inline Feedback Toast for Incorrect Actions / Refunds -->
+      <div id="feedback-toast" class="feedback-toast" role="status" aria-live="polite"></div>
     </main>
 
     <footer class="app-footer">
