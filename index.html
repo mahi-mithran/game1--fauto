@@ -19,8 +19,8 @@
 
       <div class="hud-strip" aria-live="polite">
         <div class="hud-cell">
-          <span class="hud-label">Shift</span>
-          <strong id="hud-shift">1</strong>
+          <span class="hud-label">Level</span>
+          <strong id="hud-shift">1 / 6</strong>
         </div>
         <div class="hud-cell">
           <span class="hud-label">Tray</span>
@@ -45,6 +45,7 @@
       </div>
 
       <div class="header-controls">
+        <button id="btn-levels" type="button" class="ctrl-btn" title="Choose Level 1-6">Levels</button>
         <button id="btn-mute" type="button" class="ctrl-btn" title="Toggle Audio">Sound: ON</button>
         <button id="btn-pause" type="button" class="ctrl-btn" disabled>Pause</button>
         <button id="btn-reset" type="button" class="ctrl-btn">Reset</button>
@@ -368,12 +369,13 @@
             <li><kbd>Q/A</kbd> Intake &middot; <kbd>W/S</kbd> Chamber &middot; <kbd>E/D</kbd> Bleed</li>
             <li><kbd>1/2/3</kbd> Cool Anode &middot; <kbd>Space</kbd> Emergency Purge &middot; <kbd>Enter</kbd> Seal &amp; Eject</li>
           </ul>
+          <div id="level-grid" class="level-grid" aria-label="Select level"></div>
           <div class="overlay-stats" id="overlay-stats" hidden>
             <div><span>Final Score</span><strong id="ov-score">0</strong></div>
-            <div><span>Shift Reached</span><strong id="ov-shift">1</strong></div>
+            <div><span>Level Reached</span><strong id="ov-shift">1</strong></div>
             <div><span>Trays Sterilized</span><strong id="ov-trays">0</strong></div>
           </div>
-          <button id="overlay-action" type="button" class="primary-cta">Begin Shift 1</button>
+          <button id="overlay-action" type="button" class="primary-cta">Start Level 1</button>
         </div>
       </div>
     </main>

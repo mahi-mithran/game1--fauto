@@ -1726,6 +1726,79 @@ kbd {
 /* ============================================================================
    RESPONSIVE LAYOUT
    ============================================================================ */
+.valve-control.locked {
+  opacity: 0.45;
+  filter: grayscale(0.55);
+  position: relative;
+}
+
+.valve-control.locked::after {
+  content: "LOCKED";
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--bronze-dark);
+  background: #140d08;
+  color: var(--text-dim);
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: left;
+}
+
+.level-btn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bronze-mid);
+  background: linear-gradient(180deg, rgba(46, 29, 17, 0.92), rgba(18, 11, 7, 0.96));
+  color: var(--text-main);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level-btn .lvl-num {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tungsten-bright);
+}
+
+.level-btn .lvl-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.level-btn .lvl-desc {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.level-btn.cleared {
+  border-color: var(--safe-green);
+}
+
+.level-btn.cleared .lvl-num {
+  color: #a4f5be;
+}
+
+.level-btn.current {
+  border-color: var(--tungsten-core);
+  box-shadow: 0 0 14px rgba(255, 138, 36, 0.35);
+}
+
 @media (max-width: 1080px) {
   .machine-deck {
     grid-template-columns: 1fr;

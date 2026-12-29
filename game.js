@@ -8,16 +8,127 @@
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
     SHIFT_CLEAR: "SHIFT_CLEAR",
+    CAMPAIGN_CLEAR: "CAMPAIGN_CLEAR",
     GAME_OVER: "GAME_OVER"
   });
 
-  const TRAY_CATALOG = [
-    { name: "Borosilicate Flasks", minP: 46, maxP: 74, rate: 14, heatMul: 0.85, vessels: 3 },
-    { name: "Triode Valve Cores", minP: 52, maxP: 78, rate: 12.5, heatMul: 1.0, vessels: 4 },
-    { name: "Cathode Sleeves", minP: 56, maxP: 80, rate: 11.5, heatMul: 1.12, vessels: 4 },
-    { name: "Tungsten Bridge Array", minP: 60, maxP: 82, rate: 10.5, heatMul: 1.24, vessels: 5 },
-    { name: "High-Vac Diode Rack", minP: 50, maxP: 70, rate: 10.2, heatMul: 1.28, vessels: 4 },
-    { name: "Master Filament Unit", minP: 62, maxP: 80, rate: 9.8, heatMul: 1.38, vessels: 5 }
+  // 6-Level Progressive Campaign
+  const LEVELS = [
+    {
+      id: 1,
+      title: "Valve Basics",
+      shortDesc: "1 valve · 1 tray",
+      objective: "LEVEL 1: Open Boiler Intake [Q] to raise pressure into SAFE range and sterilize 1 tray.",
+      unlocked: ["intake"],
+      startValves: { intake: 20, chamber: 40, bypass: 20 },
+      moveBudget: 0,
+      refundAmount: 2,
+      surges: false,
+      drift: false,
+      strictSafe: false,
+      anodeMode: "calm",
+      trays: [
+        { name: "Starter Flask Tray", minP: 48, maxP: 72, exactP: 64, rate: 20, heatMul: 0.35, vessels: 3 }
+      ]
+    },
+    {
+      id: 2,
+      title: "Dual Manifold",
+      shortDesc: "2 valves · 3 trays",
+      objective: "LEVEL 2: Balance Intake [Q/A] & Chamber [W/S] to sterilize all 3 sealed trays.",
+      unlocked: ["intake", "chamber"],
+      startValves: { intake: 30, chamber: 20, bypass: 20 },
+      moveBudget: 0,
+      refundAmount: 2,
+      surges: false,
+      drift: false,
+      strictSafe: false,
+      anodeMode: "mild",
+      trays: [
+        { name: "Borosilicate Flasks", minP: 48, maxP: 68, exactP: 56, rate: 17, heatMul: 0.55, vessels: 3 },
+        { name: "Triode Valve Cores", minP: 54, maxP: 74, exactP: 64, rate: 16, heatMul: 0.65, vessels: 4 },
+        { name: "Vacuum Bell Set", minP: 60, maxP: 80, exactP: 72, rate: 15, heatMul: 0.72, vessels: 4 }
+      ]
+    },
+    {
+      id: 3,
+      title: "Safe Pressure Hold",
+      shortDesc: "3 valves · Surges",
+      objective: "LEVEL 3: Hold pressure strictly in SAFE range — avoid TOO HIGH surges!",
+      unlocked: ["intake", "chamber", "bypass"],
+      startValves: { intake: 50, chamber: 50, bypass: 10 },
+      moveBudget: 0,
+      refundAmount: 2,
+      surges: true,
+      drift: false,
+      strictSafe: true,
+      anodeMode: "normal",
+      trays: [
+        { name: "Cathode Sleeves", minP: 50, maxP: 70, exactP: 60, rate: 15, heatMul: 0.85, vessels: 4 },
+        { name: "Plate Anode Pack", minP: 46, maxP: 66, exactP: 56, rate: 14, heatMul: 0.92, vessels: 4 },
+        { name: "High-Vac Diode Rack", minP: 54, maxP: 74, exactP: 64, rate: 14, heatMul: 0.98, vessels: 5 }
+      ]
+    },
+    {
+      id: 4,
+      title: "Exact Match Budget",
+      shortDesc: "Strict moves · Refund",
+      objective: "LEVEL 4: Strict 8-move budget! Match EXACT PSI on each tray for +3 move refunds.",
+      unlocked: ["intake", "chamber", "bypass"],
+      startValves: { intake: 40, chamber: 40, bypass: 20 },
+      moveBudget: 8,
+      refundAmount: 3,
+      surges: false,
+      drift: false,
+      strictSafe: false,
+      anodeMode: "mild",
+      trays: [
+        { name: "Precision Triodes", minP: 54, maxP: 74, exactP: 64, rate: 16, heatMul: 0.7, vessels: 4 },
+        { name: "Quartz Condenser Set", minP: 46, maxP: 66, exactP: 58, rate: 15, heatMul: 0.75, vessels: 4 },
+        { name: "Filament Bridge Array", minP: 58, maxP: 78, exactP: 66, rate: 15, heatMul: 0.82, vessels: 5 }
+      ]
+    },
+    {
+      id: 5,
+      title: "Anode Thermal Guard",
+      shortDesc: "No overheat · 4 trays",
+      objective: "LEVEL 5: Protect glass anodes! If ANY anode overheats (100%), mission fails.",
+      unlocked: ["intake", "chamber", "bypass"],
+      startValves: { intake: 50, chamber: 40, bypass: 20 },
+      moveBudget: 20,
+      refundAmount: 2,
+      surges: true,
+      drift: false,
+      strictSafe: false,
+      anodeMode: "strict",
+      trays: [
+        { name: "Hot Cathode Cluster", minP: 52, maxP: 72, exactP: 62, rate: 14, heatMul: 1.32, vessels: 4 },
+        { name: "Thyratron Tube Tray", minP: 56, maxP: 76, exactP: 66, rate: 13.5, heatMul: 1.4, vessels: 4 },
+        { name: "Mercury Vapor Rect.", minP: 48, maxP: 68, exactP: 58, rate: 13.5, heatMul: 1.44, vessels: 5 },
+        { name: "Glass Seal Manifold", minP: 60, maxP: 78, exactP: 68, rate: 13, heatMul: 1.48, vessels: 5 }
+      ]
+    },
+    {
+      id: 6,
+      title: "Master Autoclave",
+      shortDesc: "All mechanics · Final",
+      objective: "LEVEL 6 FINAL: Combine all valves, safe pressure, exact refunds & anode cooling!",
+      unlocked: ["intake", "chamber", "bypass"],
+      startValves: { intake: 40, chamber: 50, bypass: 10 },
+      moveBudget: 12,
+      refundAmount: 3,
+      surges: true,
+      drift: true,
+      strictSafe: true,
+      anodeMode: "finale",
+      trays: [
+        { name: "Grid Assembly Alpha", minP: 52, maxP: 70, exactP: 60, rate: 13.5, heatMul: 1.25, vessels: 4 },
+        { name: "Tungsten Core Beta", minP: 56, maxP: 74, exactP: 64, rate: 13, heatMul: 1.3, vessels: 4 },
+        { name: "High-Vac Triode Gamma", minP: 48, maxP: 66, exactP: 56, rate: 13, heatMul: 1.34, vessels: 5 },
+        { name: "Pentode Shield Delta", minP: 60, maxP: 78, exactP: 68, rate: 12.5, heatMul: 1.38, vessels: 5 },
+        { name: "Master Filament Core", minP: 54, maxP: 72, exactP: 62, rate: 12, heatMul: 1.42, vessels: 5 }
+      ]
+    }
   ];
 
   const state = {
@@ -28,6 +139,8 @@
     traysCompletedTotal: 0,
     score: 0,
     bestScore: loadBestScore(),
+    clearedLevels: {},
+    currentLevel: LEVELS[0],
     streak: 1,
     muted: false,
 
@@ -106,6 +219,7 @@
     hudMoves: document.getElementById("hud-moves"),
     hudStreak: document.getElementById("hud-streak"),
 
+    btnLevels: document.getElementById("btn-levels"),
     btnMute: document.getElementById("btn-mute"),
     btnPause: document.getElementById("btn-pause"),
     btnReset: document.getElementById("btn-reset"),
@@ -176,6 +290,7 @@
     overlayKicker: document.getElementById("overlay-kicker"),
     overlayTitle: document.getElementById("overlay-title"),
     overlayBody: document.getElementById("overlay-body"),
+    levelGrid: document.getElementById("level-grid"),
     overlayStats: document.getElementById("overlay-stats"),
     ovScore: document.getElementById("ov-score"),
     ovShift: document.getElementById("ov-shift"),
@@ -274,24 +389,49 @@
   }
 
   function buildTrayFor(shift, index) {
-    const base = TRAY_CATALOG[(shift + index - 1) % TRAY_CATALOG.length];
-    const shrink = Math.min(8, (shift - 1) * 1.4);
-    const minP = Math.round(clamp(base.minP + shrink * 0.4, 40, 72));
-    const maxP = Math.round(clamp(base.maxP - shrink * 0.6, minP + 12, 86));
-    const sweetCenter = (minP + maxP) * 0.5;
-    // Guarantee Exact Match PSI is an even integer (always reachable by +8/+4/-6 valve steps)
-    const exactP = Math.round(sweetCenter / 2) * 2;
+    const lvl = LEVELS[clamp(shift - 1, 0, LEVELS.length - 1)];
+    const t = lvl.trays[clamp(index, 0, lvl.trays.length - 1)];
+    const sweetCenter = (t.minP + t.maxP) * 0.5;
     return {
-      name: base.name,
-      minP: minP,
-      maxP: maxP,
-      exactP: clamp(exactP, minP + 2, maxP - 2),
-      sweetMin: Math.round(sweetCenter - (maxP - minP) * 0.24),
-      sweetMax: Math.round(sweetCenter + (maxP - minP) * 0.24),
-      rate: base.rate * (1 + Math.min(0.35, (shift - 1) * 0.05)),
-      heatMul: base.heatMul * (1 + (shift - 1) * 0.12),
-      vessels: base.vessels
+      name: t.name,
+      minP: t.minP,
+      maxP: t.maxP,
+      exactP: t.exactP,
+      sweetMin: Math.round(sweetCenter - (t.maxP - t.minP) * 0.24),
+      sweetMax: Math.round(sweetCenter + (t.maxP - t.minP) * 0.24),
+      rate: t.rate,
+      heatMul: t.heatMul,
+      vessels: t.vessels
     };
+  }
+
+  function isValveUnlocked(name) {
+    if (!state.currentLevel) return true;
+    return state.currentLevel.unlocked.indexOf(name) !== -1;
+  }
+
+  function renderLevelGrid() {
+    if (!dom.levelGrid) return;
+    dom.levelGrid.innerHTML = "";
+    for (let i = 0; i < LEVELS.length; i++) {
+      const lvl = LEVELS[i];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-btn";
+      if (state.clearedLevels[lvl.id]) btn.classList.add("cleared");
+      if (state.shift === lvl.id) btn.classList.add("current");
+      btn.innerHTML =
+        '<span class="lvl-num">Level ' + lvl.id + (state.clearedLevels[lvl.id] ? " ✓" : "") + "</span>" +
+        '<span class="lvl-name">' + lvl.title + "</span>" +
+        '<span class="lvl-desc">' + lvl.shortDesc + "</span>";
+      btn.addEventListener("click", (function (id) {
+        return function () {
+          ensureAudio();
+          startShift(id);
+        };
+      })(lvl.id));
+      dom.levelGrid.appendChild(btn);
+    }
   }
 
   function renderTrayVessels(tray) {
@@ -331,43 +471,45 @@
   }
 
   function startShift(shiftNum) {
-    state.shift = shiftNum;
-    state.traysInShift = Math.min(6, 2 + shiftNum);
+    const clampedLevel = clamp(shiftNum, 1, LEVELS.length);
+    const lvl = LEVELS[clampedLevel - 1];
+    state.shift = lvl.id;
+    state.currentLevel = lvl;
+    state.traysInShift = lvl.trays.length;
     state.mode = Mode.PLAYING;
 
-    state.boilerPressure = 48;
-    state.chamberPressure = 32;
-    state.coreTemp = 98;
-    state.ruptureRisk = 0;
-    state.purgeCooldown = 0;
     state.surgeActive = false;
     state.surgeWarning = 0;
-    state.surgeTimer = Math.max(7.5, 13.5 - shiftNum * 1.1);
-    state.driftTimer = Math.max(5.5, 10 - shiftNum * 0.8);
+    state.surgeTimer = lvl.surges ? (lvl.id === 6 ? 8.5 : 10.5) : 9999;
+    state.driftTimer = lvl.drift ? 9.0 : 9999;
 
-    state.moveBudget = Math.max(10, 18 - shiftNum);
-    state.movesLeft = state.moveBudget;
-    state.refundAmount = 2;
+    state.moveBudget = lvl.moveBudget;
+    state.movesLeft = lvl.moveBudget;
+    state.refundAmount = lvl.refundAmount;
     state.exactMatchAwarded = false;
     state.refundFlash = 0;
     state.noMovesGrace = 0;
 
-    state.valves.intake = 40;
-    state.valves.chamber = 40;
-    state.valves.bypass = 20;
+    state.valves.intake = lvl.startValves.intake;
+    state.valves.chamber = lvl.startValves.chamber;
+    state.valves.bypass = lvl.startValves.bypass;
     state.valveTargetPressure = computeValvePressure();
     state.chamberPressure = state.valveTargetPressure;
+    state.boilerPressure = clamp(24 + state.valves.intake * 0.78 - state.valves.bypass * 0.22, 8, 120);
+    state.coreTemp = 48 + state.chamberPressure * 1.1;
+    state.ruptureRisk = 0;
+    state.purgeCooldown = 0;
     state.traySealed = true;
 
     for (let i = 0; i < state.anodes.length; i++) {
-      state.anodes[i].heat = Math.min(28, 14 + shiftNum * 2);
+      state.anodes[i].heat = lvl.anodeMode === "calm" ? 10 : lvl.anodeMode === "strict" ? 24 : 16;
       state.anodes[i].cracked = false;
       state.anodes[i].cooldown = 0;
       state.anodes[i].coolFlash = 0;
     }
 
-    loadTray(shiftNum, 0);
-    setAlert("SHIFT " + shiftNum + " ACTIVE — HOLD TARGET PRESSURE", "good");
+    loadTray(lvl.id, 0);
+    setAlert(lvl.objective, "good");
     hideOverlay();
     dom.btnPause.disabled = false;
     dom.btnPurge.disabled = false;
@@ -393,9 +535,10 @@
     dom.overlayStats.hidden = !showStats;
     if (showStats) {
       dom.ovScore.textContent = String(state.score);
-      dom.ovShift.textContent = String(state.shift);
+      dom.ovShift.textContent = state.shift + " / " + LEVELS.length;
       dom.ovTrays.textContent = String(state.traysCompletedTotal);
     }
+    renderLevelGrid();
     dom.overlay.classList.add("visible");
   }
 
@@ -485,6 +628,12 @@
 
   function adjustValve(name, delta) {
     if (state.mode !== Mode.PLAYING) return;
+    if (!isValveUnlocked(name)) {
+      setAlert(name.toUpperCase() + " VALVE LOCKED ON LEVEL " + state.shift, "warn");
+      playTone(110, 95, 0.08, "square", 0.04);
+      updateUI();
+      return;
+    }
     const prev = state.valves[name];
     const next = clamp(Math.round(prev + delta), 0, 100);
     if (next === prev) return;
@@ -628,20 +777,35 @@
     const intact = state.anodes.filter(function (a) { return !a.cracked; }).length;
     const shiftBonus = intact * 200 * state.shift;
     state.score += shiftBonus;
+    state.clearedLevels[state.shift] = true;
     saveBestScore();
-    state.mode = Mode.SHIFT_CLEAR;
     dom.btnPause.disabled = true;
     dom.btnPurge.disabled = true;
     dom.btnEject.disabled = true;
     playTone(440, 880, 0.35, "triangle", 0.1);
-    showOverlay(
-      "SHIFT " + state.shift + " COMPLETE",
-      "All Trays Sterilized",
-      "Anodes intact: " + intact + " / 3. Bonus awarded: +" + shiftBonus + " pts. Steam pressure windows tighten next shift.",
-      "Start Shift " + (state.shift + 1),
-      true
-    );
-    setAlert("SHIFT " + state.shift + " CLEARED!", "good");
+
+    if (state.shift >= LEVELS.length) {
+      state.mode = Mode.CAMPAIGN_CLEAR;
+      showOverlay(
+        "ALL 6 LEVELS MASTERED",
+        "Autoclave Certified!",
+        "You mastered valves, sealed trays, safe pressure limits, exact-match move refunds, and anode cooling across the entire vacuum tube lab. Bonus: +" + shiftBonus + " pts!",
+        "Play Again (Level 1)",
+        true
+      );
+      setAlert("CAMPAIGN COMPLETE — MASTER OPERATOR!", "good");
+    } else {
+      const nextLvl = LEVELS[state.shift];
+      state.mode = Mode.SHIFT_CLEAR;
+      showOverlay(
+        "LEVEL " + state.shift + " COMPLETE",
+        state.currentLevel.title + " Cleared!",
+        "Anodes intact: " + intact + " / 3. Bonus: +" + shiftBonus + " pts. Next: Level " + nextLvl.id + " — " + nextLvl.title + " (" + nextLvl.shortDesc + ").",
+        "Start Level " + nextLvl.id,
+        true
+      );
+      setAlert("LEVEL " + state.shift + " CLEARED!", "good");
+    }
     updateUI();
   }
 
@@ -691,34 +855,36 @@
       }
     }
 
-    // Surge event scheduling
-    state.surgeTimer -= dt;
-    if (!state.surgeActive && state.surgeWarning <= 0 && state.surgeTimer <= 0) {
-      state.surgeWarning = 3.2;
-      playTone(300, 380, 0.18, "sawtooth", 0.045);
-      setAlert("INCOMING BOILER SURGE — READY CONDENSER BLEED!", "warn");
-    }
-    if (state.surgeWarning > 0) {
-      state.surgeWarning -= dt;
-      if (state.surgeWarning <= 0) {
-        state.surgeActive = true;
-        state.surgeTimer = 3.6 + Math.min(2.5, state.shift * 0.4);
-        triggerShake(0.25, 4);
-        playSteamBurst(0.45, 0.08);
-        setAlert("BOILER PRESSURE SURGE ACTIVE!", "danger");
+    // Surge event scheduling (enabled on levels with surges)
+    if (state.currentLevel.surges) {
+      state.surgeTimer -= dt;
+      if (!state.surgeActive && state.surgeWarning <= 0 && state.surgeTimer <= 0) {
+        state.surgeWarning = 3.2;
+        playTone(300, 380, 0.18, "sawtooth", 0.045);
+        setAlert("INCOMING BOILER SURGE — READY CONDENSER BLEED!", "warn");
       }
-    } else if (state.surgeActive && state.surgeTimer <= 0) {
-      state.surgeActive = false;
-      state.surgeTimer = Math.max(8, 15 - state.shift * 1.1);
-      setAlert("SURGE SUBSIDED — STABILIZE CHAMBER", "");
+      if (state.surgeWarning > 0) {
+        state.surgeWarning -= dt;
+        if (state.surgeWarning <= 0) {
+          state.surgeActive = true;
+          state.surgeTimer = 3.6 + Math.min(2.5, state.shift * 0.35);
+          triggerShake(0.25, 4);
+          playSteamBurst(0.45, 0.08);
+          setAlert("BOILER PRESSURE SURGE ACTIVE!", "danger");
+        }
+      } else if (state.surgeActive && state.surgeTimer <= 0) {
+        state.surgeActive = false;
+        state.surgeTimer = state.shift === 6 ? 9.5 : 11.5;
+        setAlert("SURGE SUBSIDED — STABILIZE CHAMBER", "");
+      }
     }
 
-    // Valve drift twist on Shift 2+
-    if (state.shift >= 2) {
+    // Valve drift twist (enabled on Level 6 finale)
+    if (state.currentLevel.drift) {
       state.driftTimer -= dt;
       if (state.driftTimer <= 0) {
-        state.driftTimer = Math.max(4.8, 9.5 - state.shift * 0.8);
-        const keys = ["intake", "chamber", "bypass"];
+        state.driftTimer = 8.5;
+        const keys = state.currentLevel.unlocked;
         const target = keys[Math.floor(Math.random() * keys.length)];
         const shiftDir = target === "bypass" ? -10 : 10;
         state.valves[target] = clamp(state.valves[target] + shiftDir, 0, 100);
@@ -746,22 +912,24 @@
     const tray = state.currentTray;
     state.pressureStatus = classifyPressure(state.chamberPressure, tray);
 
-    // Overpressure rupture check (driven when pressure is TOO HIGH or dangerously high)
-    if (state.chamberPressure >= 88 || state.boilerPressure >= 102) {
-      const overAmt = Math.max(state.chamberPressure - 88, state.boilerPressure - 102);
-      state.ruptureRisk = clamp(state.ruptureRisk + (8 + overAmt * 0.9) * dt, 0, 100);
-      if (state.ruptureRisk > 40) {
+    // Overpressure rupture check (tighter on Levels 3 & 6 with strictSafe)
+    const highThreshold = state.currentLevel.strictSafe ? tray.maxP + 4 : 88;
+    if (state.chamberPressure > highThreshold || state.boilerPressure >= 102) {
+      const overAmt = Math.max(state.chamberPressure - highThreshold, state.boilerPressure - 102);
+      const speedMul = state.currentLevel.strictSafe ? 1.45 : 1.0;
+      state.ruptureRisk = clamp(state.ruptureRisk + (8 + overAmt * 0.9) * speedMul * dt, 0, 100);
+      if (state.ruptureRisk > 38) {
         triggerShake(0.08, 2.5);
       }
       if (state.ruptureRisk >= 100) {
         triggerGameOver(
-          "Boiler Overpressure Rupture",
-          "Steam pressure breached critical containment! Use Condenser Bleed [E] or Emergency Purge [Space] sooner."
+          "Safe Pressure Limit Breached",
+          "Pressure remained TOO HIGH past the safe limit! Open Condenser Bleed [E] or Emergency Purge [Space] promptly."
         );
         return;
       }
     } else {
-      state.ruptureRisk = Math.max(0, state.ruptureRisk - 10 * dt);
+      state.ruptureRisk = Math.max(0, state.ruptureRisk - 11 * dt);
     }
 
     // Sterilization logic
@@ -830,6 +998,20 @@
     }
 
     const remaining = state.anodes.filter(function (a) { return !a.cracked; }).length;
+    if (state.currentLevel.anodeMode === "strict" && remaining < 3) {
+      triggerGameOver(
+        "Glass Anode Overheated",
+        "Level 5 requires keeping ALL 3 glass anodes intact! Open Condenser Bleed [E] and pulse cooling jackets [1/2/3] earlier."
+      );
+      return;
+    }
+    if (state.currentLevel.anodeMode === "finale" && remaining <= 1) {
+      triggerGameOver(
+        "Critical Anode Cascade",
+        "Two glass anodes overheated during the final autoclave test. Balance Bleed [E] and cool anodes [1/2/3] proactively!"
+      );
+      return;
+    }
     if (remaining === 0) {
       triggerGameOver(
         "Total Anode Failure",
@@ -957,7 +1139,7 @@
   }
 
   function updateUI() {
-    dom.hudShift.textContent = String(state.shift);
+    dom.hudShift.textContent = state.shift + " / " + LEVELS.length;
     const shownTray = state.currentTray ? Math.min(state.trayIndex + 1, state.traysInShift) : 0;
     dom.hudTray.textContent = shownTray + " / " + state.traysInShift;
     dom.hudScore.textContent = String(state.score);
@@ -1108,7 +1290,20 @@
       dom.thermalGuardBar.className = "thermal-guard-bar";
     }
 
-    // Valves rotation
+    // Valves rotation & locked state per level
+    const valveNames = ["intake", "chamber", "bypass"];
+    for (let i = 0; i < valveNames.length; i++) {
+      const name = valveNames[i];
+      const unlocked = isValveUnlocked(name);
+      const wrap = document.querySelector('.valve-control[data-valve="' + name + '"]');
+      if (wrap) wrap.classList.toggle("locked", !unlocked);
+      const wheel = document.getElementById("wheel-" + name);
+      if (wheel) wheel.disabled = !unlocked;
+      const steps = document.querySelectorAll('.step-btn[data-valve="' + name + '"]');
+      for (let j = 0; j < steps.length; j++) {
+        steps[j].disabled = !unlocked;
+      }
+    }
     dom.valIntake.textContent = state.valves.intake + "%";
     dom.valChamber.textContent = state.valves.chamber + "%";
     dom.valBypass.textContent = state.valves.bypass + "%";
@@ -1151,6 +1346,8 @@
   function handleOverlayAction() {
     if (state.mode === Mode.SHIFT_CLEAR) {
       startShift(state.shift + 1);
+    } else if (state.mode === Mode.GAME_OVER) {
+      startShift(state.shift);
     } else {
       startNewGame();
     }
@@ -1160,8 +1357,21 @@
     window.addEventListener("resize", resizeCanvas);
 
     dom.overlayAction.addEventListener("click", handleOverlayAction);
+    dom.btnLevels.addEventListener("click", function () {
+      if (state.mode === Mode.PLAYING) state.mode = Mode.PAUSED;
+      showOverlay(
+        "6-LEVEL LABORATORY CAMPAIGN",
+        "Select Level",
+        "Choose any level to practice specific autoclave mechanics or continue from Level " + state.shift + ".",
+        "Resume Level " + state.shift,
+        false
+      );
+      updateUI();
+    });
     dom.btnPause.addEventListener("click", togglePause);
-    dom.btnReset.addEventListener("click", startNewGame);
+    dom.btnReset.addEventListener("click", function () {
+      startShift(state.shift);
+    });
     dom.btnPurge.addEventListener("click", emergencyPurge);
     dom.btnEject.addEventListener("click", function () {
       if (state.readyToEject && state.mode === Mode.PLAYING) {
@@ -1218,7 +1428,7 @@
       }
 
       if (state.mode !== Mode.PLAYING) {
-        if (key === "enter" && (state.mode === Mode.TITLE || state.mode === Mode.SHIFT_CLEAR || state.mode === Mode.GAME_OVER)) {
+        if (key === "enter" && (state.mode === Mode.TITLE || state.mode === Mode.SHIFT_CLEAR || state.mode === Mode.CAMPAIGN_CLEAR || state.mode === Mode.GAME_OVER)) {
           handleOverlayAction();
         }
         return;
@@ -1251,9 +1461,17 @@
   }
 
   function init() {
+    state.currentLevel = LEVELS[0];
+    state.traysInShift = LEVELS[0].trays.length;
     state.currentTray = buildTrayFor(1, 0);
+    state.valves.intake = LEVELS[0].startValves.intake;
+    state.valves.chamber = LEVELS[0].startValves.chamber;
+    state.valves.bypass = LEVELS[0].startValves.bypass;
+    state.valveTargetPressure = computeValvePressure();
+    state.chamberPressure = state.valveTargetPressure;
     dom.trayName.textContent = state.currentTray.name;
     renderTrayVessels(state.currentTray);
+    renderLevelGrid();
     updateSafeArc();
     resizeCanvas();
     bindEvents();
