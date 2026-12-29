@@ -31,16 +31,19 @@
     streak: 1,
     muted: false,
 
-    // Controls (0..100)
+    // Controls (0..100 in crisp 10% notches)
     valves: {
-      intake: 42,
-      chamber: 38,
-      bypass: 22
+      intake: 40,
+      chamber: 40,
+      bypass: 20
     },
 
     // Simulation metrics
     boilerPressure: 44, // 0..120 PSI
-    chamberPressure: 24, // 0..120 PSI
+    chamberPressure: 56, // 0..120 PSI
+    valveTargetPressure: 56, // deterministic valve-calculated PSI
+    pressureStatus: "LOW", // LOW | SAFE | TOO HIGH
+    traySealed: true,
     coreTemp: 92, // 40..190 C
     ruptureRisk: 0, // 0..100%
     sterileProgress: 0, // 0..100%
@@ -119,6 +122,10 @@
     surgeBox: document.getElementById("surge-box"),
 
     chamberStateTag: document.getElementById("chamber-state-tag"),
+    pressureStatusPill: document.getElementById("pressure-status-pill"),
+    readoutValveP: document.getElementById("readout-valve-p"),
+    readoutSeal: document.getElementById("readout-seal"),
+    readoutTraysReq: document.getElementById("readout-trays-req"),
     trayAssembly: document.getElementById("tray-assembly"),
     trayName: document.getElementById("tray-name"),
     trayItems: document.getElementById("tray-items"),
@@ -318,9 +325,12 @@
     state.surgeTimer = Math.max(7.5, 13.5 - shiftNum * 1.1);
     state.driftTimer = Math.max(5.5, 10 - shiftNum * 0.8);
 
-    state.valves.intake = 45;
+    state.valves.intake = 40;
     state.valves.chamber = 40;
-    state.valves.bypass = 25;
+    state.valves.bypass = 20;
+    state.valveTargetPressure = computeValvePressure();
+    state.chamberPressure = state.valveTargetPressure;
+    state.traySealed = true;
 
     for (let i = 0; i < state.anodes.length; i++) {
       state.anodes[i].heat = Math.min(28, 14 + shiftNum * 2);
@@ -472,11 +482,26 @@
     updateUI();
   }
 
+  function computeValvePressure() {
+    // Deterministic notch math: +8 PSI per 10% Intake, +4 PSI per 10% Chamber, -6 PSI per 10% Bleed
+    const raw = 20 + 0.8 * state.valves.intake + 0.4 * state.valves.chamber - 0.6 * state.valves.bypass;
+    const surgeDelta = state.surgeActive ? 14 + state.shift * 2 : 0;
+    return clamp(Math.round(raw + surgeDelta), 0, 120);
+  }
+
+  function classifyPressure(pressure, tray) {
+    if (!tray) return "LOW";
+    if (pressure < tray.minP) return "LOW";
+    if (pressure > tray.maxP) return "TOO HIGH";
+    return "SAFE";
+  }
+
   function completeTray(manualBonus) {
     if (state.swappingTray) return;
     state.swappingTray = true;
     state.swapTimer = 0.55;
     state.readyToEject = false;
+    state.traySealed = false;
     state.traysCompletedTotal += 1;
 
     const intact = state.anodes.filter(function (a) { return !a.cracked; }).length;
@@ -573,6 +598,7 @@
       state.swapTimer -= dt;
       if (state.swapTimer <= 0) {
         state.swappingTray = false;
+        state.traySealed = true;
         dom.trayAssembly.classList.remove("swapping");
         if (state.trayIndex + 1 >= state.traysInShift) {
           triggerShiftClear();
@@ -617,36 +643,29 @@
       }
     }
 
-    // Pressure & Temperature physics
+    // Deterministic valve-driven pressure model
     const intake = state.valves.intake / 100;
-    const chamber = state.valves.chamber / 100;
     const bypass = state.valves.bypass / 100;
-    const surgeBoost = state.surgeActive ? 19 + state.shift * 1.5 : 0;
+    const surgeBoost = state.surgeActive ? 14 + state.shift * 2 : 0;
 
-    // Boiler manifold rises with intake + surge, drops with chamber flow + bypass bleed
-    const boilerInflow = 10 + intake * 66 + surgeBoost;
-    const boilerOutflow = chamber * 34 + bypass * 44 + 8;
-    state.boilerPressure = clamp(
-      state.boilerPressure + (boilerInflow - boilerOutflow) * 0.44 * dt,
-      8,
-      120
-    );
+    state.valveTargetPressure = computeValvePressure();
+    const boilerTarget = clamp(24 + intake * 78 - bypass * 22 + surgeBoost, 8, 120);
+    state.boilerPressure += (boilerTarget - state.boilerPressure) * 2.2 * dt;
 
-    // Chamber pressure moves toward equilibrium driven by chamber gate & boiler line
-    const chamberTarget = clamp(
-      state.boilerPressure * (0.28 + chamber * 0.78) - bypass * 24,
-      8,
-      120
-    );
-    state.chamberPressure += (chamberTarget - state.chamberPressure) * (0.68 + chamber * 0.4) * dt;
+    // Chamber pressure tracks valve-set equilibrium cleanly and responsively
+    state.chamberPressure += (state.valveTargetPressure - state.chamberPressure) * 2.6 * dt;
 
     // Core temperature follows chamber pressure
     const targetTemp = 48 + state.chamberPressure * 1.18 + (state.surgeActive ? 8 : 0);
-    state.coreTemp += (targetTemp - state.coreTemp) * 0.55 * dt;
+    state.coreTemp += (targetTemp - state.coreTemp) * 0.65 * dt;
 
-    // Overpressure rupture check
-    if (state.chamberPressure >= 90 || state.boilerPressure >= 102) {
-      const overAmt = Math.max(state.chamberPressure - 90, state.boilerPressure - 102);
+    // Explicit LOW / SAFE / TOO HIGH classification
+    const tray = state.currentTray;
+    state.pressureStatus = classifyPressure(state.chamberPressure, tray);
+
+    // Overpressure rupture check (driven when pressure is TOO HIGH or dangerously high)
+    if (state.chamberPressure >= 88 || state.boilerPressure >= 102) {
+      const overAmt = Math.max(state.chamberPressure - 88, state.boilerPressure - 102);
       state.ruptureRisk = clamp(state.ruptureRisk + (8 + overAmt * 0.9) * dt, 0, 100);
       if (state.ruptureRisk > 40) {
         triggerShake(0.08, 2.5);
@@ -663,9 +682,7 @@
     }
 
     // Sterilization logic
-    const tray = state.currentTray;
-    state.inBand =
-      state.chamberPressure >= tray.minP && state.chamberPressure <= tray.maxP;
+    state.inBand = state.pressureStatus === "SAFE";
     state.inSweetSpot =
       state.chamberPressure >= tray.sweetMin && state.chamberPressure <= tray.sweetMax;
 
@@ -887,6 +904,21 @@
       dom.surgeBox.className = "surge-box";
     }
 
+    // Valve-derived pressure status badge & autoclave telemetry
+    state.valveTargetPressure = computeValvePressure();
+    state.pressureStatus = classifyPressure(state.chamberPressure, state.currentTray);
+    dom.readoutValveP.textContent = state.valveTargetPressure + " PSI";
+    dom.readoutSeal.textContent = state.traySealed ? "SEALED" : "UNSEALED";
+    dom.readoutSeal.className = "seal-badge " + (state.traySealed ? "sealed" : "open");
+    dom.chamberWindow.classList.toggle("unsealed", !state.traySealed);
+    const doneInShift = state.swappingTray ? Math.min(state.trayIndex + 1, state.traysInShift) : state.trayIndex;
+    dom.readoutTraysReq.textContent = doneInShift + " / " + state.traysInShift;
+
+    dom.pressureStatusPill.textContent = state.pressureStatus;
+    dom.pressureStatusPill.className =
+      "pressure-pill " +
+      (state.pressureStatus === "SAFE" ? "safe" : state.pressureStatus === "TOO HIGH" ? "high" : "low");
+
     // Chamber visual heat & progress
     const heatNorm = clamp((state.chamberPressure - 15) / 85, 0.08, 1);
     dom.chamberWindow.style.setProperty("--heat", heatNorm.toFixed(2));
@@ -1020,15 +1052,15 @@
       });
     }
 
-    // Valve wheels (click to open, shift/right-click to close)
+    // Valve wheels (click to open +10%, shift/right-click to close -10%)
     const wheels = document.querySelectorAll(".valve-wheel");
     for (let i = 0; i < wheels.length; i++) {
       wheels[i].addEventListener("click", function (ev) {
-        adjustValve(this.dataset.valve, ev.shiftKey ? -15 : 15);
+        adjustValve(this.dataset.valve, ev.shiftKey ? -10 : 10);
       });
       wheels[i].addEventListener("contextmenu", function (ev) {
         ev.preventDefault();
-        adjustValve(this.dataset.valve, -15);
+        adjustValve(this.dataset.valve, -10);
       });
     }
 

@@ -851,6 +851,123 @@ kbd {
 /* ============================================================================
    GLOWING AUTOCLAVE CHAMBER & TUNGSTEN ELEMENTS
    ============================================================================ */
+.chamber-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pressure-pill {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #6b889c;
+  background: linear-gradient(180deg, #1b2833, #0e161d);
+  color: #9cd2f7;
+  text-transform: uppercase;
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pressure-pill.low {
+  border-color: #5ca4d4;
+  color: #9fd8ff;
+  box-shadow: 0 0 12px rgba(92, 164, 212, 0.35);
+}
+
+.pressure-pill.safe {
+  border-color: var(--safe-green);
+  background: linear-gradient(180deg, #143622, #0b1f13);
+  color: #a9f7c4;
+  box-shadow: 0 0 14px rgba(88, 201, 126, 0.45);
+}
+
+.pressure-pill.high {
+  border-color: var(--danger-red);
+  background: linear-gradient(180deg, #4a1811, #270a06);
+  color: #ffb2a3;
+  box-shadow: 0 0 16px rgba(239, 83, 60, 0.6);
+  animation: danger-pulse 0.65s infinite alternate;
+}
+
+.autoclave-status-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.status-chip {
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--bronze-dark);
+  background: linear-gradient(180deg, #120c08, #1d130d);
+  box-shadow: var(--shadow-inset);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.chip-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.status-chip strong {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.88rem;
+  color: var(--tungsten-core);
+}
+
+.seal-badge {
+  letter-spacing: 0.09em;
+}
+
+.seal-badge.sealed {
+  color: #a9f7c4;
+  text-shadow: 0 0 8px rgba(88, 201, 126, 0.4);
+}
+
+.seal-badge.open {
+  color: var(--warn-amber);
+}
+
+.chamber-door-seal {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.seal-clamp {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 62px;
+  transform: translateY(-50%);
+  border-radius: 4px;
+  border: 1px solid #2b180a;
+  background: linear-gradient(180deg, #deb170 0%, #825021 48%, #3c210b 100%);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 232, 192, 0.4);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.clamp-left { left: 4px; }
+.clamp-right { right: 4px; }
+
+.chamber-window.unsealed .clamp-left {
+  transform: translate(-12px, -50%);
+  opacity: 0.45;
+}
+
+.chamber-window.unsealed .clamp-right {
+  transform: translate(12px, -50%);
+  opacity: 0.45;
+}
+
 .autoclave-machine {
   flex: 1;
   display: flex;

@@ -152,12 +152,33 @@
         <section class="deck-panel chamber-panel" aria-label="Autoclave sterilization chamber">
           <div class="chamber-header">
             <h2 class="panel-title">Autoclave Chamber</h2>
-            <span id="chamber-state-tag" class="state-tag">IDLE</span>
+            <div class="chamber-badges">
+              <span id="pressure-status-pill" class="pressure-pill low">LOW</span>
+              <span id="chamber-state-tag" class="state-tag">IDLE</span>
+            </div>
           </div>
 
           <div id="autoclave-machine" class="autoclave-machine">
+            <div class="autoclave-status-bar" aria-live="polite">
+              <div class="status-chip">
+                <span class="chip-label">Valve Pressure</span>
+                <strong id="readout-valve-p">56 PSI</strong>
+              </div>
+              <div class="status-chip">
+                <span class="chip-label">Tray Lock</span>
+                <strong id="readout-seal" class="seal-badge sealed">SEALED</strong>
+              </div>
+              <div class="status-chip">
+                <span class="chip-label">Trays Req</span>
+                <strong id="readout-trays-req">0 / 3</strong>
+              </div>
+            </div>
             <div class="chamber-rivets" aria-hidden="true"></div>
             <div class="chamber-window" id="chamber-window">
+              <div class="chamber-door-seal" id="chamber-door-seal" aria-hidden="true">
+                <span class="seal-clamp clamp-left"></span>
+                <span class="seal-clamp clamp-right"></span>
+              </div>
               <div class="chamber-steam-veil" id="chamber-steam-veil"></div>
               <div class="tungsten-rack" aria-hidden="true">
                 <div class="tungsten-coil coil-top"></div>
@@ -261,17 +282,17 @@
         <div class="valve-control" data-valve="intake">
           <div class="valve-info">
             <span class="valve-title">Boiler Intake</span>
-            <span class="valve-desc">Feeds boiler steam</span>
+            <span class="valve-desc">+8 PSI per notch</span>
           </div>
           <div class="valve-interact">
-            <button type="button" class="step-btn" data-valve="intake" data-delta="-15" aria-label="Decrease Boiler Intake">&minus;</button>
-            <button type="button" class="valve-wheel" id="wheel-intake" data-valve="intake" title="Click to open +15%, Shift-click to close">
+            <button type="button" class="step-btn" data-valve="intake" data-delta="-10" aria-label="Decrease Boiler Intake">&minus;</button>
+            <button type="button" class="valve-wheel" id="wheel-intake" data-valve="intake" title="Click +10%, Shift-click -10%">
               <span class="wheel-spoke"></span>
               <span class="wheel-spoke spoke-2"></span>
               <span class="wheel-spoke spoke-3"></span>
               <span class="wheel-hub"></span>
             </button>
-            <button type="button" class="step-btn" data-valve="intake" data-delta="15" aria-label="Increase Boiler Intake">+</button>
+            <button type="button" class="step-btn" data-valve="intake" data-delta="10" aria-label="Increase Boiler Intake">+</button>
           </div>
           <div class="valve-meta">
             <strong id="val-intake">40%</strong>
@@ -282,20 +303,20 @@
         <div class="valve-control" data-valve="chamber">
           <div class="valve-info">
             <span class="valve-title">Chamber Gate</span>
-            <span class="valve-desc">Routes to autoclave</span>
+            <span class="valve-desc">+4 PSI per notch</span>
           </div>
           <div class="valve-interact">
-            <button type="button" class="step-btn" data-valve="chamber" data-delta="-15" aria-label="Decrease Chamber Gate">&minus;</button>
-            <button type="button" class="valve-wheel" id="wheel-chamber" data-valve="chamber" title="Click to open +15%, Shift-click to close">
+            <button type="button" class="step-btn" data-valve="chamber" data-delta="-10" aria-label="Decrease Chamber Gate">&minus;</button>
+            <button type="button" class="valve-wheel" id="wheel-chamber" data-valve="chamber" title="Click +10%, Shift-click -10%">
               <span class="wheel-spoke"></span>
               <span class="wheel-spoke spoke-2"></span>
               <span class="wheel-spoke spoke-3"></span>
               <span class="wheel-hub"></span>
             </button>
-            <button type="button" class="step-btn" data-valve="chamber" data-delta="15" aria-label="Increase Chamber Gate">+</button>
+            <button type="button" class="step-btn" data-valve="chamber" data-delta="10" aria-label="Increase Chamber Gate">+</button>
           </div>
           <div class="valve-meta">
-            <strong id="val-chamber">35%</strong>
+            <strong id="val-chamber">40%</strong>
             <span class="key-hint"><kbd>W</kbd> / <kbd>S</kbd></span>
           </div>
         </div>
@@ -303,17 +324,17 @@
         <div class="valve-control" data-valve="bypass">
           <div class="valve-info">
             <span class="valve-title">Condenser Bleed</span>
-            <span class="valve-desc">Vents &amp; cools anodes</span>
+            <span class="valve-desc">&minus;6 PSI &amp; cools anodes</span>
           </div>
           <div class="valve-interact">
-            <button type="button" class="step-btn" data-valve="bypass" data-delta="-15" aria-label="Decrease Condenser Bleed">&minus;</button>
-            <button type="button" class="valve-wheel" id="wheel-bypass" data-valve="bypass" title="Click to open +15%, Shift-click to close">
+            <button type="button" class="step-btn" data-valve="bypass" data-delta="-10" aria-label="Decrease Condenser Bleed">&minus;</button>
+            <button type="button" class="valve-wheel" id="wheel-bypass" data-valve="bypass" title="Click +10%, Shift-click -10%">
               <span class="wheel-spoke"></span>
               <span class="wheel-spoke spoke-2"></span>
               <span class="wheel-spoke spoke-3"></span>
               <span class="wheel-hub"></span>
             </button>
-            <button type="button" class="step-btn" data-valve="bypass" data-delta="15" aria-label="Increase Condenser Bleed">+</button>
+            <button type="button" class="step-btn" data-valve="bypass" data-delta="10" aria-label="Increase Condenser Bleed">+</button>
           </div>
           <div class="valve-meta">
             <strong id="val-bypass">20%</strong>
