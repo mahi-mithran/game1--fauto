@@ -1285,6 +1285,43 @@ kbd {
   height: 17px;
 }
 
+.sterile-track {
+  height: 17px;
+}
+
+.tray-checklist {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.tray-dot {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bronze-dark);
+  background: rgba(14, 9, 6, 0.9);
+  color: var(--text-dim);
+}
+
+.tray-dot.active {
+  border-color: var(--tungsten-bright);
+  color: var(--tungsten-core);
+  box-shadow: 0 0 10px rgba(255, 138, 36, 0.35);
+}
+
+.tray-dot.complete {
+  border-color: var(--safe-green);
+  background: rgba(20, 62, 34, 0.9);
+  color: #a9f7c4;
+  box-shadow: 0 0 10px rgba(88, 201, 126, 0.35);
+}
+
 .chamber-actions {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

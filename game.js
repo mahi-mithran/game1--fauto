@@ -277,6 +277,7 @@
     sterileLabel: document.getElementById("sterile-status-label"),
     readoutSterile: document.getElementById("readout-sterile"),
     barSterile: document.getElementById("bar-sterile"),
+    trayChecklist: document.getElementById("tray-checklist"),
 
     anodesIntactTag: document.getElementById("anodes-intact-tag"),
     thermalGuardBar: document.getElementById("thermal-guard-bar"),
@@ -614,6 +615,19 @@
     }
   }
 
+  function renderTrayChecklist() {
+    if (!dom.trayChecklist) return;
+    dom.trayChecklist.innerHTML = "";
+    for (let i = 0; i < state.traysInShift; i++) {
+      const badge = document.createElement("span");
+      const isDone = i < state.trayIndex || (i === state.trayIndex && (state.readyToEject || state.swappingTray));
+      const isCurrent = i === state.trayIndex && !isDone;
+      badge.className = "tray-dot" + (isDone ? " complete" : isCurrent ? " active" : "");
+      badge.textContent = "T" + (i + 1) + (isDone ? " ✓" : isCurrent ? " ●" : "");
+      dom.trayChecklist.appendChild(badge);
+    }
+  }
+
   function renderTrayVessels(tray) {
     dom.trayItems.innerHTML = "";
     const count = tray ? tray.vessels : 4;
@@ -625,6 +639,7 @@
       }
       dom.trayItems.appendChild(v);
     }
+    renderTrayChecklist();
   }
 
   function loadTray(shift, index) {
@@ -1652,12 +1667,14 @@
     dom.barSterile.style.width = clamp(state.sterileProgress, 0, 100) + "%";
 
     if (state.readyToEject) {
-      dom.chamberStateTag.textContent = "STERILE";
+      dom.chamberStateTag.textContent = "COMPLETE ✓";
       dom.chamberStateTag.className = "state-tag in-band";
+      dom.trayName.textContent = state.currentTray ? state.currentTray.name + " — COMPLETE ✓" : "COMPLETE ✓";
       dom.sterileLabel.textContent = "Ready — Seal Bonus (" + state.ejectTimer.toFixed(1) + "s)";
       dom.btnEject.disabled = false;
       dom.btnEject.classList.add("ready");
     } else if (state.mode === Mode.PLAYING) {
+      if (state.currentTray) dom.trayName.textContent = state.currentTray.name;
       dom.btnEject.disabled = true;
       dom.btnEject.classList.remove("ready");
       dom.sterileLabel.textContent = "Sterilization Progress";
